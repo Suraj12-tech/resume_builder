@@ -51,9 +51,9 @@ const CreateResumeForm = ({ onResumeCreated, onClose }) => {
   };
   
   return (
-    <div className="w-[90vw] md:w-[70vh] p-7 flex flex-col justify-center">
-      <h3 className="text-lg font-semibold text-black">Create New Resume</h3>
-      <p className="text-xs text-slate-700 mt-[5px] mb-3">
+    <div className="flex w-[min(90vw,460px)] flex-col justify-center p-7 sm:p-8">
+      <h3 className="font-heading text-2xl font-bold tracking-tight text-slate-950">Create a new resume</h3>
+      <p className="mb-3 mt-2 text-sm leading-5 text-slate-500">
       Give your resume a title to get started. You can edit all details later.
       </p>
 

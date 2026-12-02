@@ -5,7 +5,7 @@ import axiosInstance from "../utils/axiosInstance";
 import { API_PATHS } from "../utils/apiPaths";
 import { generatePDFBlob } from "../utils/pdfGenerator";
 
-const EmailPopup = ({ isOpen, onClose, resumeId, resumeTitle, resumePreviewRef }) => {
+const EmailPopup = ({ isOpen, onClose, resumeTitle, resumePreviewRef }) => {
   const [emailData, setEmailData] = useState({
     recipientEmail: "",
     subject: `Resume - ${resumeTitle}`,

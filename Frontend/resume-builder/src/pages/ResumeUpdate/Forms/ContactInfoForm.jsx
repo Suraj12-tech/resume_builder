@@ -17,7 +17,7 @@ const ContactInfoForm = ({contactInfo, updateSection}) => {
             value={contactInfo.location || ""}
             onChange={({ target }) => {
               // Allow letters, numbers, spaces, commas, periods, hyphens, and common address characters
-              const addressValue = target.value.replace(/[^a-zA-Z0-9\s,.\-#\/]/g, '');
+              const addressValue = target.value.replace(new RegExp("[^a-zA-Z0-9\\s,.#/-]", "g"), '');
               updateSection("location", addressValue);
             }}
             maxLength="100"
@@ -40,7 +40,7 @@ const ContactInfoForm = ({contactInfo, updateSection}) => {
           value={contactInfo.phone || ""}
           onChange={({ target }) => {
             // Only allow numbers, spaces, hyphens, parentheses, and plus sign
-            const phoneValue = target.value.replace(/[^0-9\s\-\(\)\+]/g, '');
+            const phoneValue = target.value.replace(/[^0-9\s()+-]/g, '');
             updateSection("phone", phoneValue);
           }}
           pattern="[0-9\s\-\(\)\+]*"

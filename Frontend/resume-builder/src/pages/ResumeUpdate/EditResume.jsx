@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
@@ -29,6 +29,47 @@ import ThemeSelector from "./ThemeSelector";
 import Modal from "../../components/Modal";
 import EmailPopup from "../../components/EmailPopup";
 import { downloadPDF } from "../../utils/pdfGenerator";
+import ResumeInsightsPanel from "../../components/ResumeInsightsPanel";
+import { createResumePayload, normalizeResumeData } from "../../utils/resumePersistence";
+
+const createAiResumeContext = (data) => ({
+  profileInfo: {
+    designation: data.profileInfo?.designation || "",
+    summary: data.profileInfo?.summary || "",
+  },
+  skills: (data.skills || []).filter(Boolean).map((item) => item.name || ""),
+  workExperience: (data.workExperience || []).filter(Boolean).map((item) => ({
+    company: item?.company || "",
+    role: item?.role || "",
+    employmentType: item?.employmentType || "",
+    startDate: item?.startDate || "",
+    endDate: item?.endDate || "",
+    description: item?.description || "",
+  })),
+  projects: (data.projects || []).filter(Boolean).map((item) => ({
+    title: item?.title || "",
+    description: item?.description || "",
+    technologies: Array.isArray(item?.technologies) ? item.technologies : [],
+  })),
+  education: (data.education || []).filter(Boolean).map((item) => ({
+    degree: item?.degree || "",
+    specialization: item?.specialization || "",
+    institution: item?.institution || "",
+    startDate: item?.startDate || "",
+    endDate: item?.endDate || "",
+    startYear: item?.startYear || "",
+    graduationYear: item?.graduationYear || "",
+    graduationStatus: item?.graduationStatus || "",
+    academicScore: item?.academicScore ?? "",
+    gradingScale: item?.gradingScale || "",
+    activeBacklogs: item?.activeBacklogs ?? "",
+  })),
+  certifications: (data.certifications || []).filter(Boolean).map((item) => ({
+    title: item?.title || "",
+    issuer: item?.issuer || "",
+    year: item?.year || "",
+  })),
+});
 
 const EditResume = () => {
   const { resumeId } = useParams();
@@ -47,6 +88,11 @@ const EditResume = () => {
 
   const [currentPage, setCurrentPage] = useState("profile-info");
   const [progress, setProgress] = useState(0);
+  const [isResumeLoaded, setIsResumeLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
+  const [saveStatus, setSaveStatus] = useState("All changes saved");
+  const [isSaving, setIsSaving] = useState(false);
+  const [aiBusyAction, setAiBusyAction] = useState("");
   const [resumeData, setResumeData] = useState({
     title: "",
     thumbnailLink: "",
@@ -59,7 +105,7 @@ const EditResume = () => {
     },
     template: {
       theme: "",
-      colorPalette: "",
+      colorPalette: [],
     },
     contactInfo: {
       email: "",
@@ -69,68 +115,139 @@ const EditResume = () => {
       github: "",
       website: "",
     },
-    workExperience: [
-      {
-        company: "",
-        role: "",
-        startDate: "", // e.g. "2022-01"
-        endDate: "", // e.g. "2023-12"
-        description: "",
-      },
-    ],
-    education: [
-      {
-        degree: "",
-        institution: "",
-        startDate: "",
-        endDate: "",
-      },
-    ],
-    skills: [
-      {
-        name: "",
-        progress: 0, // percentage value (0-100)
-      },
-    ],
-    projects: [
-      {
-        title: "",
-        description: "",
-        github: "",
-        liveDemo: "",
-      },
-    ],
-    certifications: [
-      {
-        title: "",
-        issuer: "",
-        year: "",
-      },
-    ],
-    languages: [
-      {
-        name: "",
-        progress: 0, // percentage value (0-100)
-      },
-    ],
-    interests: [""],
+    workExperience: [],
+    education: [],
+    skills: [],
+    projects: [],
+    certifications: [],
+    languages: [],
+    interests: [],
   });
   const [errorMsg, setErrorMsg] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const resumeDataRef = useRef(resumeData);
+  const isDirtyRef = useRef(false);
+  const revisionRef = useRef(0);
+  const saveTimerRef = useRef(null);
+  const savePromiseRef = useRef(null);
+  const saveRequestedRef = useRef(false);
+
+  resumeDataRef.current = resumeData;
+
+  const markResumeChanged = (update) => {
+    revisionRef.current += 1;
+    isDirtyRef.current = true;
+    setSaveStatus("Unsaved changes");
+    setResumeData(update);
+  };
+
+  const handleAiGenerate = async (type, options = {}) => {
+    setAiBusyAction(type);
+    try {
+      const resumeContext = createAiResumeContext(resumeData);
+      const response = await axiosInstance.post(
+        API_PATHS.AI.GENERATE(resumeId),
+        { type, ...options, resumeContext: JSON.stringify(resumeContext) },
+        { timeout: 60000 }
+      );
+      return response.data.generatedText;
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        (error.code === "ECONNABORTED"
+          ? "AI generation timed out. Please try again."
+          : "AI generation failed. Check your connection and try again.");
+      throw new Error(message);
+    } finally {
+      setAiBusyAction("");
+    }
+  };
+
+  const handleJobAnalysis = async ({
+    companyName,
+    jobTitle,
+    jobDescription,
+    analysisSection,
+    analysisContext,
+    bypassCache,
+    regenerationId,
+  }) => {
+    setAiBusyAction(analysisSection || "JOB_ANALYSIS");
+    try {
+      const response = await axiosInstance.post(
+        API_PATHS.AI.ANALYZE(resumeId),
+        {
+          type: "JOB_ANALYSIS",
+          companyName,
+          jobTitle,
+          jobDescription,
+          analysisSection,
+          analysisContext,
+          bypassCache,
+          regenerationId,
+          resumeContext: JSON.stringify(createAiResumeContext(resumeData)),
+        },
+        { timeout: 110000 }
+      );
+      return response.data;
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        (error.code === "ECONNABORTED"
+          ? "This analysis section timed out. Retry this section; completed sections are preserved."
+          : "This analysis section failed. Completed sections are preserved, and you can retry the failed section.");
+      throw new Error(message);
+    } finally {
+      setAiBusyAction("");
+    }
+  };
+
+  const handleLoadJobAnalysis = async ({ companyName, jobTitle, jobDescription }) => {
+    const response = await axiosInstance.post(
+      API_PATHS.AI.LOAD_ANALYSIS_CACHE(resumeId),
+      {
+        type: "JOB_ANALYSIS",
+        companyName,
+        jobTitle,
+        jobDescription,
+        resumeContext: JSON.stringify(createAiResumeContext(resumeData)),
+      },
+      { timeout: 15000 }
+    );
+    return response.data;
+  };
+
+  const handleSaveJobAnalysis = async ({
+    companyName,
+    jobTitle,
+    jobDescription,
+    analysis,
+    cacheKey,
+    regenerationId,
+  }) => {
+    await axiosInstance.post(
+      API_PATHS.AI.SAVE_ANALYSIS_HISTORY(resumeId),
+      { companyName, jobTitle, jobDescription, analysis, cacheKey, regenerationId },
+      { timeout: 20000 }
+    );
+  };
 
   // Validate Inputs
-  const validateAndNext = (e) => {
+  const validateAndNext = () => {
     const errors = [];
 
     switch (currentPage) {
       case "profile-info":
+      {
         const { fullName, designation, summary } = resumeData.profileInfo;
         if (!fullName.trim()) errors.push("Full Name is required");
         if (!designation.trim()) errors.push("Designation is required");
         if (!summary.trim()) errors.push("Summary is required");
         break;
+      }
 
       case "contact-info":
+      {
         const { email, phone, location } = resumeData.contactInfo;
         if (!location || !location.trim()) errors.push("Address is required");
         if (!email || !email.trim() || !/^\S+@\S+\.\S+$/.test(email))
@@ -138,6 +255,7 @@ const EditResume = () => {
         if (!phone || !phone.trim())
           errors.push("Valid phone number is required");
         break;
+      }
 
       case "work-experience":
         resumeData.workExperience.forEach(
@@ -156,7 +274,7 @@ const EditResume = () => {
 
       case "education-info":
         resumeData.education.forEach(
-          ({ degree, institution, startDate, endDate }, index) => {
+          ({ degree, institution, startDate, endDate, academicScore, gradingScale, activeBacklogs }, index) => {
             if (!degree.trim())
               errors.push(`Degree is required in education ${index + 1}`);
             if (!institution.trim())
@@ -165,6 +283,17 @@ const EditResume = () => {
               errors.push(
                 `Start and End dates are required in education ${index + 1}`
               );
+            if (academicScore !== "" && academicScore != null) {
+              const score = Number(academicScore);
+              const maximum = gradingScale === "PERCENTAGE"
+                ? 100
+                : gradingScale === "CGPA_4" ? 4 : gradingScale === "CGPA_10" ? 10 : null;
+              if (!maximum || !Number.isFinite(score) || score < 0 || score > maximum)
+                errors.push(`Enter a valid academic score for the selected grading scale in education ${index + 1}`);
+            }
+            if (activeBacklogs !== "" && activeBacklogs != null &&
+                (!Number.isInteger(Number(activeBacklogs)) || Number(activeBacklogs) < 0))
+              errors.push(`Active backlogs must be a non-negative whole number in education ${index + 1}`);
           }
         );
         break;
@@ -272,7 +401,10 @@ const EditResume = () => {
       "additionalInfo",
     ];
 
-    if (currentPage === "profile-info") navigate("/dashboard");
+    if (currentPage === "profile-info") {
+      handleSaveAndExit();
+      return;
+    }
 
     const currentIndex = pages.indexOf(currentPage);
     if (currentIndex > 0) {
@@ -295,6 +427,8 @@ const EditResume = () => {
             updateSection={(key, value) => {
               updateSection("profileInfo", key, value);
             }}
+            onAiGenerate={handleAiGenerate}
+            isAiBusy={Boolean(aiBusyAction)}
             onNext={validateAndNext}
           />
         );
@@ -320,6 +454,8 @@ const EditResume = () => {
             removeArrayItem={(index) =>
               removeArrayItem("workExperience", index)
             }
+            onAiGenerate={handleAiGenerate}
+            isAiBusy={Boolean(aiBusyAction)}
           />
         );
 
@@ -356,6 +492,8 @@ const EditResume = () => {
             }}
             addArrayItem={(newItem) => addArrayItem("projects", newItem)}
             removeArrayItem={(index) => removeArrayItem("projects", index)}
+            onAiGenerate={handleAiGenerate}
+            isAiBusy={Boolean(aiBusyAction)}
           />
         );
 
@@ -395,7 +533,7 @@ const EditResume = () => {
 
   // Update simple nested object (like profileInfo, contactInfo, etc.)
   const updateSection = (section, key, value) => {
-    setResumeData((prev) => ({
+    markResumeChanged((prev) => ({
       ...prev,
       [section]: {
         ...prev[section],
@@ -406,7 +544,7 @@ const EditResume = () => {
 
   // Update array item (like workExperience[0], skills[1], etc.)
   const updateArrayItem = (section, index, key, value) => {
-    setResumeData((prev) => {
+    markResumeChanged((prev) => {
       const updatedArray = [...prev[section]];
 
       if (key === null) {
@@ -427,7 +565,7 @@ const EditResume = () => {
 
   // Add item to array
   const addArrayItem = (section, newItem) => {
-    setResumeData((prev) => ({
+    markResumeChanged((prev) => ({
       ...prev,
       [section]: [...prev[section], newItem],
     }));
@@ -435,7 +573,7 @@ const EditResume = () => {
 
   // Remove item from array
   const removeArrayItem = (section, index) => {
-    setResumeData((prev) => {
+    markResumeChanged((prev) => {
       const updatedArray = [...prev[section]];
       updatedArray.splice(index, 1);
       return {
@@ -445,125 +583,166 @@ const EditResume = () => {
     });
   };
 
-  // Fetch resume info by ID
-  const fetchResumeDetailsById = async () => {
+  const fetchResumeDetailsById = useCallback(async () => {
+    setIsResumeLoaded(false);
+    setLoadError("");
     try {
       const response = await axiosInstance.get(
         API_PATHS.RESUME.GET_BY_ID(resumeId)
       );
 
-      if (response.data && response.data._id) {
-        const resumeInfo = response.data;
-        console.log("Fetched resume data:", resumeInfo);
-
-        setResumeData((prevState) => ({
-          ...prevState,
-          title: resumeInfo?.title || "Untitled",
-          thumbnailLink: resumeInfo?.thumbnailLink || "",
-          template: resumeInfo?.template || prevState?.template,
-          profileInfo: {
-            ...prevState.profileInfo,
-            ...resumeInfo?.profileInfo,
-          },
-          contactInfo: {
-            ...prevState.contactInfo,
-            ...resumeInfo?.contactInfo,
-          },
-          workExperience: resumeInfo?.workExperience && resumeInfo.workExperience.length > 0 
-            ? resumeInfo.workExperience 
-            : prevState?.workExperience,
-          education: resumeInfo?.education && resumeInfo.education.length > 0 
-            ? resumeInfo.education 
-            : prevState?.education,
-          skills: resumeInfo?.skills && resumeInfo.skills.length > 0 
-            ? resumeInfo.skills 
-            : prevState?.skills,
-          projects: resumeInfo?.projects && resumeInfo.projects.length > 0 
-            ? resumeInfo.projects 
-            : prevState?.projects,
-          certifications: resumeInfo?.certifications && resumeInfo.certifications.length > 0 
-            ? resumeInfo.certifications 
-            : prevState?.certifications,
-          languages: resumeInfo?.languages && resumeInfo.languages.length > 0 
-            ? resumeInfo.languages 
-            : prevState?.languages,
-          interests: resumeInfo?.interests && resumeInfo.interests.length > 0 
-            ? resumeInfo.interests 
-            : prevState?.interests,
-        }));
+      if (!response.data?._id || response.data._id !== resumeId) {
+        throw new Error("Resume not found or access denied.");
       }
+
+      const loadedResume = normalizeResumeData(response.data, resumeDataRef.current);
+      const needsThumbnail = !loadedResume.thumbnailLink;
+      isDirtyRef.current = needsThumbnail;
+      revisionRef.current = needsThumbnail ? 1 : 0;
+      resumeDataRef.current = loadedResume;
+      setResumeData(loadedResume);
+      setSaveStatus(needsThumbnail ? "Unsaved changes" : "All changes saved");
+      setIsResumeLoaded(true);
     } catch (error) {
       console.error("Error fetching resume:", error);
+      const message =
+        error.response?.data?.message ||
+        error.message ||
+        "Could not load this resume. Please try again.";
+      setLoadError(message);
+      setSaveStatus("Save failed");
     }
-  };
+  }, [resumeId]);
 
-  // upload thumbnail and resume profile img
-  const uploadResumeImages = async () => {
-    try {
-      setIsLoading(true);
-
-      fixTailwindColors(resumeRef.current);
-      const imageDataUrl = await captureElementAsImage(resumeRef.current);
-
-      // Convert base64 to File
-      const thumbnailFile = dataURLtoFile(
-        imageDataUrl,
-        `resume-${resumeId}.png`
-      );
-
-      const profileImageFile = resumeData?.profileInfo?.profileImg || null;
-
-      const formData = new FormData();
-      if (profileImageFile) formData.append("profileImage", profileImageFile);
-      if (thumbnailFile) formData.append("thumbnail", thumbnailFile);
-
-      const uploadResponse = await axiosInstance.put(
-        API_PATHS.RESUME.UPLOAD_IMAGES(resumeId),
-        formData,
-        { headers: { "Content-Type": "multipart/form-data" } }
-      );
-
-      const { thumbnailLink, profilePreviewUrl } = uploadResponse.data;
-
-      // Call the second API to update other resume data
-      await updateResumeDetails(thumbnailLink, profilePreviewUrl);
-
-      toast.success("Resume Updated Successfully!");
-      navigate("/dashboard");
-    } catch (error) {
-      console.error("Error uploading images:", error);
-      toast.error("Failed to upload images");
-    } finally {
-      setIsLoading(false);
+  const saveResume = useCallback(async () => {
+    if (!isResumeLoaded) return false;
+    if (savePromiseRef.current) {
+      saveRequestedRef.current = true;
+      return savePromiseRef.current;
     }
-  };
+    if (!isDirtyRef.current) return true;
 
-  const updateResumeDetails = async (thumbnailLink, profilePreviewUrl) => {
-    try {
-      setIsLoading(true);
+    const revisionBeingSaved = revisionRef.current;
+    const resumeBeingSaved = resumeDataRef.current;
+    setSaveStatus("Saving...");
+    setIsSaving(true);
 
-      const updatePayload = {
-        ...resumeData,
-        thumbnailLink: thumbnailLink || "",
-        profileInfo: {
-          ...resumeData.profileInfo,
-          profilePreviewUrl: profilePreviewUrl || "",
-        },
-      };
+    const savePromise = (async () => {
+      try {
+        await axiosInstance.put(
+          API_PATHS.RESUME.UPDATE(resumeId),
+          createResumePayload(resumeBeingSaved)
+        );
 
-      // Remove File objects that cannot be serialized to JSON
-      if (updatePayload.profileInfo.profileImg) {
-        delete updatePayload.profileInfo.profileImg;
+        if (!resumeRef.current) {
+          throw new Error("Resume preview is not ready. Please try saving again.");
+        }
+
+        fixTailwindColors(resumeRef.current);
+        const imageDataUrl = await captureElementAsImage(resumeRef.current);
+        const thumbnailFile = dataURLtoFile(imageDataUrl, `resume-${resumeId}.png`);
+        const formData = new FormData();
+        formData.append("thumbnail", thumbnailFile);
+
+        const profileImage = resumeBeingSaved.profileInfo?.profileImg;
+        if (profileImage instanceof File) {
+          formData.append("profileImage", profileImage);
+        }
+
+        const uploadResponse = await axiosInstance.put(
+          API_PATHS.RESUME.UPLOAD_IMAGES(resumeId),
+          formData
+        );
+        const { thumbnailLink, profilePreviewUrl } = uploadResponse.data || {};
+        if (!thumbnailLink) {
+          throw new Error("Resume details were saved, but the preview could not be updated.");
+        }
+
+        setResumeData((current) => ({
+          ...current,
+          thumbnailLink,
+          profileInfo: {
+            ...current.profileInfo,
+            ...(profilePreviewUrl ? { profilePreviewUrl } : {}),
+            profileImg:
+              current.profileInfo?.profileImg === profileImage
+                ? null
+                : current.profileInfo?.profileImg,
+          },
+        }));
+
+        if (revisionRef.current === revisionBeingSaved) {
+          isDirtyRef.current = false;
+          setSaveStatus("All changes saved");
+        } else {
+          setSaveStatus("Unsaved changes");
+        }
+        return true;
+      } catch (error) {
+        console.error("Error saving resume:", error);
+        setSaveStatus("Save failed");
+        toast.error(
+          error.response?.data?.message ||
+            error.message ||
+            "Resume could not be saved. Your entered details are still available to retry."
+        );
+        return false;
+      } finally {
+        setIsSaving(false);
       }
+    })();
 
-      const response = await axiosInstance.put(
-        API_PATHS.RESUME.UPDATE(resumeId),
-        updatePayload
-      );
-    } catch (err) {
-      console.error("Error capturing image:", err);
+    savePromiseRef.current = savePromise;
+    try {
+      return await savePromise;
     } finally {
-      setIsLoading(false);
+      savePromiseRef.current = null;
+      if (saveRequestedRef.current) {
+        saveRequestedRef.current = false;
+        if (isDirtyRef.current) {
+          window.setTimeout(() => saveResumeRef.current?.(), 0);
+        }
+      }
+    }
+  }, [isResumeLoaded, resumeId]);
+
+  const saveResumeRef = useRef(saveResume);
+  saveResumeRef.current = saveResume;
+
+  useEffect(() => {
+    if (!isResumeLoaded || !isDirtyRef.current) return undefined;
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      saveResumeRef.current();
+    }, 2000);
+
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
+  }, [resumeData, isResumeLoaded]);
+
+  useEffect(() => {
+    if (!isResumeLoaded || !isDirtyRef.current) return undefined;
+
+    const warnBeforeLeaving = (event) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [resumeData, isResumeLoaded, saveStatus]);
+
+  const handleManualSave = async () => {
+    const saved = await saveResume();
+    if (saved && !isDirtyRef.current) toast.success("Resume saved successfully.");
+  };
+
+  const handleSaveAndExit = async () => {
+    const saved = await saveResume();
+    if (saved && !isDirtyRef.current) {
+      toast.success("Resume saved successfully.");
+      navigate("/dashboard");
     }
   };
 
@@ -571,7 +750,7 @@ const EditResume = () => {
   const handleDeleteResume = async () => {
      try {
       setIsLoading(true);
-      const response = await axiosInstance.delete(API_PATHS.RESUME.DELETE(resumeId));
+      await axiosInstance.delete(API_PATHS.RESUME.DELETE(resumeId));
       toast.success('Resume Deleted Successfully')
       navigate('/dashboard')
     } catch (err) {
@@ -604,23 +783,55 @@ const EditResume = () => {
     return () => {
       window.removeEventListener("resize", updateBaseWidth);
     };
-  }, []);
+  }, [fetchResumeDetailsById, resumeId]);
 
   return (
     <DashboardLayout>
-      <div className="container mx-auto">
-        <div className="flex items-center justify-between gap-5 bg-white rounded-lg border border-purple-100 py-3 px-4 mb-4">
+      <div className="mx-auto max-w-[1500px]">
+        {!isResumeLoaded && (
+          <div className="rounded-lg border border-purple-100 bg-white p-8 text-center">
+            {loadError ? (
+              <>
+                <p className="text-sm text-red-600">{loadError}</p>
+                <button
+                  type="button"
+                  className="btn-small-light mx-auto mt-4"
+                  onClick={fetchResumeDetailsById}
+                >
+                  Retry loading resume
+                </button>
+              </>
+            ) : (
+              <p className="text-sm text-gray-600">Loading resume...</p>
+            )}
+          </div>
+        )}
+        {isResumeLoaded && (
+          <>
+        <div className="mb-4 flex flex-col items-stretch justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-4 py-4 shadow-sm sm:flex-row sm:items-center">
           <TitleInput
             title={resumeData.title}
             setTitle={(value) =>
-              setResumeData((prevState) => ({
+              markResumeChanged((prevState) => ({
                 ...prevState,
                 title: value,
               }))
             }
           />
 
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center justify-end gap-3">
+            <span className="text-xs font-medium text-gray-600" role="status">
+              {saveStatus}
+            </span>
+            <button
+              type="button"
+              className="btn-small"
+              onClick={handleManualSave}
+              disabled={isSaving}
+            >
+              <Save className="text-[16px]" />
+              {isSaving ? "Saving..." : "Save Resume"}
+            </button>
             <button
               className="btn-small-light"
               onClick={() => setOpenThemeSelector(true)}
@@ -644,7 +855,17 @@ const EditResume = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <ResumeInsightsPanel
+          resume={resumeData}
+          resumeId={resumeId}
+          onAiGenerate={handleAiGenerate}
+          onAnalyzeJob={handleJobAnalysis}
+          onLoadJobAnalysis={handleLoadJobAnalysis}
+          onSaveJobAnalysis={handleSaveJobAnalysis}
+          isAiBusy={Boolean(aiBusyAction)}
+        />
+
+        <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-2">
           <div className="bg-white rounded-lg border border-purple-100 overflow-hidden">
             <StepProgress progress={progress} />
 
@@ -661,23 +882,23 @@ const EditResume = () => {
                 <button
                   className="btn-small-light"
                   onClick={goBack}
-                  disabled={isLoading}
+                  disabled={isLoading || isSaving}
                 >
                   <ArrowLeft className="text-[16px]" />
                   Back
                 </button>
                 <button
                   className="btn-small-light"
-                  onClick={uploadResumeImages}
-                  disabled={isLoading}
+                  onClick={handleSaveAndExit}
+                  disabled={isLoading || isSaving}
                 >
                   <Save className="text-[16px]" />
-                  {isLoading ? "Updating..." : "Save & Exit"}
+                  {isSaving ? "Saving..." : "Save & Exit"}
                 </button>
                 <button
                   className="btn-small"
                   onClick={validateAndNext}
-                  disabled={isLoading}
+                  disabled={isLoading || isSaving}
                 >
                   {currentPage === "additionalInfo" && (
                     <Download className="text-[16px]" />
@@ -694,7 +915,7 @@ const EditResume = () => {
             </div>
           </div>
 
-          <div ref={resumeRef} className="h-[100vh]">
+          <div ref={resumeRef} className="min-h-[620px] min-w-0 overflow-auto rounded-2xl xl:h-[calc(100vh-3rem)]">
             {/* Resume Template */}
             <RenderResume
               templateId={resumeData?.template?.theme || ""}
@@ -704,6 +925,8 @@ const EditResume = () => {
             />
           </div>
         </div>
+          </>
+        )}
       </div>
 
       <Modal
@@ -715,7 +938,7 @@ const EditResume = () => {
             <ThemeSelector
               selectedTheme={resumeData?.template}
               setSelectedTheme={(value) => {
-                setResumeData((prevState) => ({
+                markResumeChanged((prevState) => ({
                   ...prevState,
                   template: value || prevState.template,
                 }));
@@ -751,7 +974,6 @@ const EditResume = () => {
         <EmailPopup
           isOpen={openEmailPopup}
           onClose={() => setOpenEmailPopup(false)}
-          resumeId={resumeId}
           resumeTitle={resumeData.title}
           resumePreviewRef={resumeDownloadRef}
         />

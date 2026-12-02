@@ -1,21 +1,21 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 
 const Input = ({ value, onChange, label, placeholder, type }) => {
   const [showPassword, setShowPassword] = useState(false);
+  const inputId = useId();
 
   const toggleShowPassword = () => {
     setShowPassword(!showPassword);
   };
 
   return <div>
-      <label className="text-[13px] text-slate-800">{label}</label>
+      <label htmlFor={inputId} className="text-[13px] font-medium text-slate-700">{label}</label>
 
       <div className="input-box">
         <input
-          type={
-            type == "password" ? (showPassword ? "text" : "password") : type
-          }
+          id={inputId}
+          type={type === "password" ? (showPassword ? "text" : "password") : type}
           placeholder={placeholder}
           className="w-full bg-transparent outline-none"
           value={value}
@@ -23,21 +23,14 @@ const Input = ({ value, onChange, label, placeholder, type }) => {
         />
 
         {type === "password" && (
-          <>
-            {showPassword ? (
-              <Eye
-                size={22}
-                className="text-primary cursor-pointer"
-                onClick={() => toggleShowPassword()}
-              />
-            ) : (
-              <EyeOff
-                size={22}
-                className="text-slate-400 cursor-pointer"
-                onClick={() => toggleShowPassword()}
-              />
-            )}
-          </>
+          <button
+            type="button"
+            className="rounded p-1 text-slate-500 hover:bg-slate-100 focus-visible:outline-2 focus-visible:outline-indigo-600"
+            aria-label={showPassword ? "Hide password" : "Show password"}
+            onClick={toggleShowPassword}
+          >
+            {showPassword ? <Eye size={19} /> : <EyeOff size={19} />}
+          </button>
         )}
       </div>
     </div>

@@ -191,7 +191,12 @@ const TemplateOne = ({ resumeData, colorPalette, containerWidth }) => {
               <ProjectInfo
                 key={`project_${index}`}
                 title={project.title}
-                description={project.description}
+                description={[
+                  project.description,
+                  project.technologies?.length
+                    ? `Technologies: ${project.technologies.join(", ")}`
+                    : "",
+                ].filter(Boolean).join("\n")}
                 githubLink={project.github}
                 liveDemoUrl={project.liveDemo}
                 bgColor={themeColors[2]}

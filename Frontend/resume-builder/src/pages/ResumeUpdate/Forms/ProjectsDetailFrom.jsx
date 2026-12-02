@@ -1,12 +1,15 @@
 import React from "react";
 import Input from "../../../components/Inputs/Input";
 import { Plus, Trash2 } from "lucide-react";
+import AiContentAssistant from "../../../components/AiContentAssistant";
 
 const ProjectsDetailFrom = ({
   projectInfo,
   updateArrayItem,
   addArrayItem,
   removeArrayItem,
+  onAiGenerate,
+  isAiBusy,
 }) => {
   return <div className="px-5 pt-5">
       <h2 className="text-lg font-semibold text-gray-900">Projects</h2>
@@ -32,6 +35,22 @@ const ProjectsDetailFrom = ({
               </div>
 
               <div className="col-span-2">
+                <Input
+                  label="Technologies (comma separated)"
+                  placeholder="React, Node.js, MongoDB"
+                  type="text"
+                  value={(project.technologies || []).join(", ")}
+                  onChange={({ target }) =>
+                    updateArrayItem(
+                      index,
+                      "technologies",
+                      target.value.split(",").map((technology) => technology.trim()).filter(Boolean)
+                    )
+                  }
+                />
+              </div>
+
+              <div className="col-span-2">
                 <label className="text-xs font-medium text-slate-600">
                   Description
                 </label>
@@ -44,6 +63,18 @@ const ProjectsDetailFrom = ({
                     ({ target }) =>
                     updateArrayItem(index, "description", target.value)
                   }
+                />
+                <AiContentAssistant
+                  buttonLabel="Improve description with AI"
+                  isBusy={isAiBusy}
+                  disabled={!project.description?.trim()}
+                  onGenerate={() =>
+                    onAiGenerate("IMPROVE", {
+                      section: `project description for ${project.title || `project ${index + 1}`}`,
+                      currentContent: project.description || "",
+                    })
+                  }
+                  onApply={(value) => updateArrayItem(index, "description", value)}
                 />
               </div>
 
@@ -87,6 +118,7 @@ const ProjectsDetailFrom = ({
             addArrayItem({
               title: "",
               description: "",
+              technologies: [],
               github: "",
               liveDemo: "",
             })

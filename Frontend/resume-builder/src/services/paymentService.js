@@ -1,9 +1,15 @@
 import axiosInstance from "../utils/axiosInstance";
 import { API_PATHS } from "../utils/apiPaths";
 
+const razorpayKeyId = import.meta.env.VITE_RAZORPAY_KEY_ID || "";
+
 class PaymentService {
   // Create Razorpay order
   async createOrder(planType = "premium") {
+    if (!razorpayKeyId) {
+      throw new Error("Premium checkout is not configured for this deployment.");
+    }
+
     try {
       const response = await axiosInstance.post(API_PATHS.PAYMENT.CREATE_ORDER, {
         planType
@@ -46,9 +52,13 @@ class PaymentService {
 
   // Initialize Razorpay payment
   async initiatePayment(orderData, userInfo) {
+    if (!razorpayKeyId) {
+      throw new Error("Premium checkout is not configured for this deployment.");
+    }
+
     return new Promise((resolve, reject) => {
       const options = {
-        key: "add_your_razorpay_key", // Replace with your Razorpay key
+        key: razorpayKeyId,
         amount: orderData.amount,
         currency: orderData.currency,
         name: "Resume Builder Pro",

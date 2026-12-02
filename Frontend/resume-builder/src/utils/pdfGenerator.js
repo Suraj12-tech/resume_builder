@@ -53,6 +53,7 @@ export const generatePDFFromElement = async (element, filename = 'resume.pdf', o
     let heightLeft = imgHeight;
 
     const pdf = new jsPDF('p', 'mm', 'a4');
+    pdf.setProperties({ title: filename || 'Resume' });
     let position = 0;
 
     // First page

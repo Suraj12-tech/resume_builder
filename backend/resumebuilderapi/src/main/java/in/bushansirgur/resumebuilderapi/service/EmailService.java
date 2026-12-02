@@ -21,7 +21,7 @@ public class EmailService {
     private final JavaMailSender mailSender;
 
     public void sendHtmlEmail(String to, String subject, String htmlContent) throws MessagingException {
-        log.info("Sending email to {} with subject: {}", to, subject);
+        log.info("Sending HTML email");
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
         helper.setFrom(fromEmail);

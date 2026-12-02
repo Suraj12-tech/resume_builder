@@ -2,7 +2,9 @@ package in.bushansirgur.resumebuilderapi.controller;
 
 import in.bushansirgur.resumebuilderapi.document.Resume;
 import in.bushansirgur.resumebuilderapi.dto.CreateResumeRequest;
+import in.bushansirgur.resumebuilderapi.dto.ResumeImportResponse;
 import in.bushansirgur.resumebuilderapi.service.FileUploadService;
+import in.bushansirgur.resumebuilderapi.service.ResumeImportService;
 import in.bushansirgur.resumebuilderapi.service.ResumeService;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +16,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.List;
@@ -29,6 +32,7 @@ public class ResumeController {
 
     private final ResumeService resumeService;
     private final FileUploadService fileUploadService;
+    private final ResumeImportService resumeImportService;
 
     @PostMapping
     public ResponseEntity<?> createResume(@Valid @RequestBody CreateResumeRequest request,
@@ -38,6 +42,16 @@ public class ResumeController {
 
         //Step 2: return response
         return ResponseEntity.status(HttpStatus.CREATED).body(newResume);
+    }
+
+    @PostMapping(value = "/import/extract", consumes = "multipart/form-data")
+    public ResponseEntity<ResumeImportResponse> extractResume(@RequestPart("file") MultipartFile file,
+                                                              Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || "anonymousUser".equals(authentication.getPrincipal())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sign in to import a resume.");
+        }
+        return ResponseEntity.ok(resumeImportService.extract(file, authentication.getPrincipal()));
     }
 
     @GetMapping

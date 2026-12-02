@@ -14,8 +14,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
 
 import java.time.LocalDateTime;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.UUID;
 
 @Service
@@ -35,7 +38,7 @@ public class AuthService {
     private boolean emailVerificationEnabled;
 
     public AuthResponse register(RegisterRequest request) {
-        log.info("Registering user with email: {}", request.getEmail());
+        log.info("Registering user");
 
         if (userRepository.existsByEmail(request.getEmail())) {
             throw new ResourceExistsException("User already exists with this email");
@@ -54,8 +57,7 @@ public class AuthService {
             try {
                 sendVerificationEmail(savedUser);
             } catch (ExternalServiceException ex) {
-                log.warn("Verification email could not be sent for {}. The user account is retained for resend attempts.",
-                        savedUser.getEmail(), ex);
+                log.warn("Verification email could not be sent. The account is retained for resend attempts.");
             }
         }
 
@@ -63,21 +65,23 @@ public class AuthService {
     }
 
     private void sendVerificationEmail(User newUser) {
-        log.info("Sending verification email to: {}", newUser.getEmail());
+        log.info("Sending verification email");
         try {
-            String link = appBaseUrl+"/api/auth/verify-email?token="+newUser.getVerificationToken();
+            String link = appBaseUrl + "/api/auth/verify-email?token=" + newUser.getVerificationToken();
+            String escapedLink = HtmlUtils.htmlEscape(link);
             String html = "<div style='font-family:sans-serif'>" +
                     "<h2>Verify your email</h2>" +
-                    "<p>Hi " + newUser.getName() + ", please confirm your email to activate your account.</p>" +
-                    "<p><a href='" + link
+                    "<p>Hi " + HtmlUtils.htmlEscape(newUser.getName())
+                    + ", please confirm your email to activate your account.</p>" +
+                    "<p><a href='" + escapedLink
                     + "' style='display:inline-block;padding:10px 16px;background:#6366f1;color:#fff;border-radius:6px;text-decoration:none'>Verify Email</a></p>"
                     +
-                    "<p>Or copy this link: " + link + "</p>" +
+                    "<p>Or copy this link: " + escapedLink + "</p>" +
                     "<p>This link expires in 24 hours.</p>" +
                     "</div>";
             emailService.sendHtmlEmail(newUser.getEmail(), "Verify your email", html);
         }catch (Exception e) {
-            log.error("Verification email delivery failed for {}", newUser.getEmail(), e);
+            log.error("Verification email delivery failed");
             throw new ExternalServiceException(
                     "We could not send the verification email. Please try again later.", e);
         }
@@ -100,7 +104,7 @@ public class AuthService {
         return User.builder()
                 .name(request.getName())
                 .email(request.getEmail())
-                .password(request.getPassword())
+                .password(passwordEncoder.encode(request.getPassword()))
                 .profileImageUrl(request.getProfileImageUrl())
                 .subscriptionPlan("Basic")
                 .emailVerified(!emailVerificationEnabled)
@@ -110,11 +114,10 @@ public class AuthService {
     }
 
     public void verifyEmail(String token) {
-        log.info("Inside AuthService: verifyEmail(): {}", token);
         User user = userRepository.findByVerificationToken(token)
                 .orElseThrow(() -> new RuntimeException("Invalid or expired verification token"));
 
-        if (user.getVerificationExpires() != null && user.getVerificationExpires().isBefore(LocalDateTime.now())) {
+        if (user.getVerificationExpires() == null || !user.getVerificationExpires().isAfter(LocalDateTime.now())) {
             throw new RuntimeException("Verification token has expired. Please request new one.");
         }
 
@@ -128,7 +131,22 @@ public class AuthService {
         User existingUser = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new AuthenticationException("Invalid email or password"));
 
-        if (!request.getPassword().equals(existingUser.getPassword())) {
+        String storedPassword = existingUser.getPassword();
+        boolean passwordMatches;
+        if (isBCryptHash(storedPassword)) {
+            passwordMatches = passwordEncoder.matches(request.getPassword(), storedPassword);
+        } else {
+            passwordMatches = storedPassword != null && MessageDigest.isEqual(
+                    request.getPassword().getBytes(StandardCharsets.UTF_8),
+                    storedPassword.getBytes(StandardCharsets.UTF_8)
+            );
+            if (passwordMatches) {
+                existingUser.setPassword(passwordEncoder.encode(request.getPassword()));
+                userRepository.save(existingUser);
+            }
+        }
+
+        if (!passwordMatches) {
             throw new AuthenticationException("Invalid email or password");
         }
 
@@ -144,26 +162,23 @@ public class AuthService {
 
     }
 
+    private boolean isBCryptHash(String password) {
+        return password != null &&
+                (password.startsWith("$2a$") || password.startsWith("$2b$") || password.startsWith("$2y$"));
+    }
+
     public void resendVerification(String email) {
-        //Step 1: Fetch the user account by email
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepository.findByEmail(email).orElse(null);
+        if (user == null || user.isEmailVerified()) return;
 
-        //Step 2: Check the email is verified
-        if (user.isEmailVerified()) {
-            throw new RuntimeException("Email is already verified.");
-        }
-
-        //Step 3: Set the new verification token and expires time
         user.setVerificationToken(UUID.randomUUID().toString());
         user.setVerificationExpires(LocalDateTime.now().plusHours(24));
-
-        //Step 4: Update the user
         userRepository.save(user);
-
-        //Step 5: Resend the verification email
-        sendVerificationEmail(user);
-
+        try {
+            sendVerificationEmail(user);
+        } catch (ExternalServiceException ex) {
+            log.warn("Verification email resend failed");
+        }
     }
 
     public AuthResponse getProfile(Object principalObject) {

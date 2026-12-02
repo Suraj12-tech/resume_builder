@@ -1,473 +1,294 @@
-﻿import React, { useContext, useState, useEffect } from "react";
-import HERO_IMG from "../assets/hero-img.png";
-import { useNavigate, useLocation } from "react-router-dom";
-import Login from "./Auth/Login";
-import SignUp from "./Auth/SignUp";
-import Modal from "../components/Modal";
-import { UserContext } from "../context/userContext";
-import ProfileInfoCard from "../components/Cards/ProfileInfoCard";
-import { 
-  Edit3, 
-  Download, 
-  Eye, 
-  Star, 
-  Check, 
+import React, { useContext, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import {
   ArrowRight,
-  Users,
-  TrendingUp,
   Award,
-  Zap,
-  Shield,
-  Smartphone,
-  FileText
+  BriefcaseBusiness,
+  Check,
+  ClipboardCheck,
+  Download,
+  FileText,
+  LayoutTemplate,
+  Save,
+  ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 import toast from "react-hot-toast";
+import HERO_IMG from "../assets/hero-img.png";
+import Modal from "../components/Modal";
+import ProfileInfoCard from "../components/Cards/ProfileInfoCard";
+import { UserContext } from "../context/userContext";
+import Login from "./Auth/Login";
+import SignUp from "./Auth/SignUp";
 
 const LandingPage = () => {
   const { user } = useContext(UserContext);
   const navigate = useNavigate();
   const location = useLocation();
-
   const [openAuthModal, setOpenAuthModal] = useState(false);
   const [currentPage, setCurrentPage] = useState("login");
 
-  // Show toast for email verification redirect flags
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const verified = params.get("emailVerified");
     if (!verified) return;
 
     const handledKey = "emailVerifiedToastHandled";
-    // Guard against StrictMode double-effect and repeated visits in same session
     if (sessionStorage.getItem(handledKey) === "true") {
-      if (location.search) navigate(location.pathname, { replace: true });
+      navigate(location.pathname, { replace: true });
       return;
     }
 
-    const reason = params.get("reason");
     if (verified === "success") {
       toast.success("Email verified successfully. You can now log in.");
       setCurrentPage("login");
       setOpenAuthModal(true);
     } else if (verified === "failed") {
-      toast.error(reason ? decodeURIComponent(reason) : "Email verification failed. Please request a new link.");
+      toast.error(params.get("reason") || "Email verification failed. Please request a new link.");
       setCurrentPage("login");
       setOpenAuthModal(true);
     }
 
     sessionStorage.setItem(handledKey, "true");
-    // Clean URL via router so useLocation updates
     navigate(location.pathname, { replace: true });
-  }, [location.search, navigate]);
+  }, [location.pathname, location.search, navigate]);
 
   const handleCTA = () => {
-    if (!user) {
-      setOpenAuthModal(true);
-    } else {
+    if (user) {
       navigate("/dashboard");
+    } else {
+      setCurrentPage("login");
+      setOpenAuthModal(true);
     }
   };
 
   const features = [
     {
-      icon: <Edit3 className="w-8 h-8 text-blue-600" />,
-      title: "Smart Editor",
-      description: "Intuitive drag-and-drop interface with real-time preview and AI-powered suggestions."
+      icon: <FileText className="h-7 w-7 text-purple-700" />,
+      title: "Guided resume editor",
+      description: "Create dedicated sections for your profile, contact details, work, education, skills, projects, and more.",
     },
     {
-      icon: <Eye className="w-8 h-8 text-purple-600" />,
-      title: "Live Preview",
-      description: "See your changes instantly with our advanced live preview technology."
+      icon: <Save className="h-7 w-7 text-purple-700" />,
+      title: "Automatic saving",
+      description: "Resume edits save after a short pause. A manual save button and visible save status are also available.",
     },
     {
-      icon: <Download className="w-8 h-8 text-green-600" />,
-      title: "Export Options",
-      description: "Download in multiple formats: PDF, Word, or share with a custom link."
+      icon: <LayoutTemplate className="h-7 w-7 text-purple-700" />,
+      title: "Three resume templates",
+      description: "Choose from three resume layouts and customize the color palette to suit your style.",
     },
     {
-      icon: <Zap className="w-8 h-8 text-yellow-600" />,
-      title: "Lightning Fast",
-      description: "Build professional resumes in under 5 minutes with our optimized workflow."
+      icon: <Download className="h-7 w-7 text-purple-700" />,
+      title: "PDF export and email",
+      description: "Preview and download your formatted resume as a PDF, or send a generated PDF attachment by email.",
     },
     {
-      icon: <Shield className="w-8 h-8 text-red-600" />,
-      title: "Secure & Private",
-      description: "Your data is encrypted and secure. We never share your information."
+      icon: <Sparkles className="h-7 w-7 text-purple-700" />,
+      title: "Resume guidance",
+      description: "Review a rule-based quality estimate, section completion progress, and missing-information suggestions.",
     },
     {
-      icon: <Smartphone className="w-8 h-8 text-indigo-600" />,
-      title: "Mobile Friendly",
-      description: "Edit and preview your resume on any device, anywhere, anytime."
-    }
-  ];
-
-  const testimonials = [
-    {
-      name: "Sarah Johnson",
-      role: "Software Engineer",
-      company: "Google",
-      content: "This resume builder helped me land my dream job! The templates are modern and the interface is incredibly user-friendly.",
-      rating: 5
+      icon: <BriefcaseBusiness className="h-7 w-7 text-purple-700" />,
+      title: "Job description analysis",
+      description: "Compare required and preferred technical skills, section relevance, and overall compatibility using transparent rules.",
     },
     {
-      name: "Michael Chen",
-      role: "Marketing Manager",
-      company: "Microsoft",
-      content: "I've tried many resume builders, but this one stands out. The live preview feature is a game-changer.",
-      rating: 5
+      icon: <Award className="h-7 w-7 text-purple-700" />,
+      title: "Resume dashboard",
+      description: "See your resume collection, completion status, and average rule-based score in one place.",
     },
-    {
-      name: "Emily Davis",
-      role: "UX Designer",
-      company: "Apple",
-      content: "Beautiful templates and seamless editing experience. Highly recommend to anyone looking for a professional resume.",
-      rating: 5
-    }
-  ];
-
-  const stats = [
-    { number: "50K+", label: "Resumes Created" },
-    { number: "95%", label: "Success Rate" },
-    { number: "4.9/5", label: "User Rating" },
-    { number: "24/7", label: "Support" }
   ];
 
   return (
-    <div className="w-full min-h-full bg-white">
-      {/* Header */}
-      <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-md border-b border-gray-100">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex justify-between items-center">
-            <div className="text-2xl font-bold flex items-center gap-2">
-              <FileText className="w-6 h-6 text-blue-600" />
-              <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                Resume Builder
-              </span>
-            </div>
-            {user ? (
-              <ProfileInfoCard />
-            ) : (
-              <button
-                className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-6 py-2.5 rounded-full hover:shadow-lg transition-all duration-300 font-medium"
-                onClick={() => setOpenAuthModal(true)}
-              >
-                Get Started Free
-              </button>
-            )}
-          </div>
+    <div className="min-h-full w-full bg-white text-gray-900">
+      <header className="sticky top-0 z-50 border-b border-purple-100 bg-white/90 backdrop-blur-md">
+        <div className="container mx-auto flex items-center justify-between px-4 py-4">
+          <a href="#" className="flex items-center gap-2 text-xl font-bold text-purple-800">
+            <FileText className="h-6 w-6 text-purple-600" />
+            Resume Builder
+          </a>
+          <nav className="hidden items-center gap-7 text-sm font-medium text-gray-600 md:flex">
+            <a href="#features" className="hover:text-purple-700">Features</a>
+            <a href="#templates" className="hover:text-purple-700">Templates</a>
+            <a href="#plans" className="hover:text-purple-700">Plans</a>
+          </nav>
+          {user ? (
+            <ProfileInfoCard />
+          ) : (
+            <button
+              className="rounded-lg bg-purple-700 px-5 py-2.5 font-semibold text-white transition hover:bg-purple-800"
+              onClick={handleCTA}
+            >
+              Sign in
+            </button>
+          )}
         </div>
       </header>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-gradient-to-br from-blue-50 via-white to-purple-50">
-        <div className="absolute inset-0 bg-grid-pattern opacity-5"></div>
-        <div className="container mx-auto px-4 py-20">
-          <div className="flex flex-col lg:flex-row items-center gap-12">
-            <div className="flex-1 text-center lg:text-left">
-              <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-700 px-4 py-2 rounded-full text-sm font-medium mb-6">
-                <Star className="w-4 h-4" />
-                Trusted by 50,000+ professionals
-              </div>
-              <h1 className="text-5xl lg:text-7xl font-bold mb-6 leading-tight">
-                Build Your
-                <span className="block bg-gradient-to-r from-blue-600 via-purple-600 to-blue-800 bg-clip-text text-transparent">
-                  Dream Resume
-                </span>
-                in Minutes
+      <main>
+        <section className="overflow-hidden bg-gradient-to-br from-purple-50 via-white to-indigo-50">
+          <div className="container mx-auto grid items-center gap-10 px-4 py-16 md:py-24 lg:grid-cols-2">
+            <div className="relative z-10">
+              <span className="inline-flex items-center gap-2 rounded-full border border-purple-100 bg-white px-4 py-2 text-sm font-medium text-purple-700 shadow-sm">
+                <ShieldCheck className="h-4 w-4" />
+                A practical workspace for your next application
+              </span>
+              <h1 className="mt-6 text-4xl font-bold leading-tight tracking-tight sm:text-5xl lg:text-6xl">
+                Build a resume that reflects{" "}
+                <span className="text-purple-700">your experience.</span>
               </h1>
-              <p className="text-xl text-gray-600 mb-8 max-w-2xl">
-                Create stunning, professional resumes with our AI-powered builder. 
-                Stand out from the crowd and land your dream job faster.
+              <p className="mt-5 max-w-xl text-lg leading-relaxed text-gray-600">
+                Create and save a polished resume, explore templates, export a PDF, and compare your experience with a job description using transparent, rule-based guidance.
               </p>
-              <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
                 <button
-                  className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-8 py-4 rounded-full hover:shadow-xl transition-all duration-300 font-semibold text-lg flex items-center gap-2 group"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-purple-700 px-6 py-3.5 font-semibold text-white shadow-lg shadow-purple-200 transition hover:bg-purple-800"
                   onClick={handleCTA}
                 >
-                  Start Building Now
-                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
+                  Create your resume <ArrowRight className="h-5 w-5" />
                 </button>
-                <button className="border-2 border-gray-300 text-gray-700 px-8 py-4 rounded-full hover:border-gray-400 transition-colors font-semibold text-lg">
-                  View Templates
-                </button>
+                <a
+                  href="#features"
+                  className="inline-flex items-center justify-center rounded-lg border border-purple-200 bg-white px-6 py-3.5 font-semibold text-purple-800 transition hover:bg-purple-50"
+                >
+                  Explore features
+                </a>
               </div>
-              
-              {/* Stats */}
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-6 mt-12">
-                {stats.map((stat, index) => (
-                  <div key={index} className="text-center lg:text-left">
-                    <div className="text-2xl font-bold text-gray-900">{stat.number}</div>
-                    <div className="text-sm text-gray-600">{stat.label}</div>
+              <div className="mt-8 flex flex-wrap gap-x-6 gap-y-3 text-sm text-gray-600">
+                <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-purple-600" />Progress tracking</span>
+                <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-purple-600" />Manual and automatic save</span>
+                <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-purple-600" />PDF download</span>
+              </div>
+            </div>
+            <div className="relative mx-auto w-full max-w-xl">
+              <div className="absolute -inset-5 rounded-[2rem] bg-purple-200/50 blur-2xl" />
+              <img
+                src={HERO_IMG}
+                alt="Preview of a resume created with the resume builder"
+                className="relative w-full rounded-2xl border border-white shadow-2xl"
+              />
+              <div className="absolute -bottom-5 left-3 flex items-center gap-3 rounded-xl border border-purple-100 bg-white p-4 shadow-xl sm:left-[-1rem]">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-purple-100 text-purple-700">
+                  <ClipboardCheck className="h-5 w-5" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold">Job compatibility</p>
+                  <p className="text-xs text-gray-500">Rule-based estimate</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="features" className="scroll-mt-20 py-16 md:py-20">
+          <div className="container mx-auto px-4">
+            <div className="mx-auto mb-12 max-w-2xl text-center">
+              <p className="text-sm font-semibold uppercase tracking-wider text-purple-700">Built around your workflow</p>
+              <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Useful tools, clearly explained</h2>
+              <p className="mt-4 text-gray-600">
+                Practical resume editing and matching features. Scores are estimates based on visible rules, not AI or hiring predictions.
+              </p>
+            </div>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {features.map((feature) => (
+                <article key={feature.title} className="rounded-2xl border border-purple-100 bg-white p-6 transition hover:-translate-y-1 hover:shadow-lg hover:shadow-purple-100/70">
+                  <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-xl bg-purple-50">
+                    {feature.icon}
+                  </div>
+                  <h3 className="text-lg font-semibold">{feature.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-600">{feature.description}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="templates" className="scroll-mt-20 bg-purple-50/60 py-16 md:py-20">
+          <div className="container mx-auto grid items-center gap-10 px-4 lg:grid-cols-2">
+            <div>
+              <p className="text-sm font-semibold uppercase tracking-wider text-purple-700">Resume design</p>
+              <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Three layouts. Your choice of color.</h2>
+              <p className="mt-4 leading-relaxed text-gray-600">
+                Preview your saved content in the available templates, choose from the built-in color palettes, then download a PDF.
+              </p>
+              <ul className="mt-6 space-y-3 text-sm text-gray-700">
+                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />One template is included with the Basic plan.</li>
+                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />Two additional templates are available with Premium access.</li>
+                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />Generated PDFs preserve the selected resume layout.</li>
+              </ul>
+              <button className="mt-7 inline-flex items-center gap-2 font-semibold text-purple-800 hover:text-purple-950" onClick={handleCTA}>
+                Open the resume builder <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="rounded-2xl border border-purple-100 bg-white p-5 shadow-sm sm:p-8">
+              <div className="grid grid-cols-3 gap-3">
+                {["01", "02", "03"].map((template, index) => (
+                  <div key={template} className="rounded-xl border border-gray-100 bg-gray-50 p-3 text-center sm:p-5">
+                    <div className={`mx-auto flex h-24 items-center justify-center rounded-lg ${index === 0 ? "bg-cyan-100" : index === 1 ? "bg-indigo-100" : "bg-emerald-100"}`}>
+                      <FileText className="h-9 w-9 text-purple-700" />
+                    </div>
+                    <p className="mt-3 text-sm font-semibold">Template {template}</p>
+                    {index > 0 && <p className="mt-1 text-xs text-purple-700">Premium</p>}
                   </div>
                 ))}
               </div>
-            </div>
-            
-            <div className="flex-1 relative">
-              <div className="relative z-10">
-                <img
-                  src={HERO_IMG}
-                  alt="Resume Builder Preview"
-                  className="w-full max-w-lg mx-auto rounded-2xl shadow-2xl"
-                />
-              </div>
-              <div className="absolute -top-4 -right-4 w-72 h-72 bg-gradient-to-r from-blue-400 to-purple-400 rounded-full blur-3xl opacity-20"></div>
-              <div className="absolute -bottom-4 -left-4 w-72 h-72 bg-gradient-to-r from-purple-400 to-pink-400 rounded-full blur-3xl opacity-20"></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold mb-4">
-              Everything You Need to
-              <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"> Succeed</span>
-            </h2>
-            <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-              Our powerful features help you create professional resumes that get noticed by employers and ATS systems.
-            </p>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {features.map((feature, index) => (
-              <div key={index} className="group p-8 rounded-2xl border border-gray-100 hover:border-blue-200 hover:shadow-xl transition-all duration-300 bg-white">
-                <div className="mb-6 p-3 bg-gray-50 rounded-xl w-fit group-hover:scale-110 transition-transform">
-                  {feature.icon}
-                </div>
-                <h3 className="text-xl font-semibold mb-3 text-gray-900">{feature.title}</h3>
-                <p className="text-gray-600 leading-relaxed">{feature.description}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Product Showcase */}
-      <section className="py-20 bg-gradient-to-br from-gray-50 to-blue-50">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold mb-4">See It In Action</h2>
-            <p className="text-xl text-gray-600">Watch how easy it is to create a professional resume</p>
-          </div>
-          
-          <div className="max-w-4xl mx-auto">
-            <div className="bg-white rounded-2xl shadow-2xl p-4 md:p-8">
-              <div className="aspect-video rounded-xl overflow-hidden">
-                <iframe
-                  className="w-full h-full"
-                  src="https://www.youtube.com/embed/HotT3L5Bvko?si=J4Mz6Drh5F7EZvyV&rel=0&modestbranding=1&showinfo=0"
-                  title="Resume Builder Product Walkthrough"
-                  frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                  allowFullScreen
-                ></iframe>
-              </div>
-              <div className="text-center mt-6">
-                <h3 className="text-xl font-semibold text-gray-800 mb-2">Complete Product Walkthrough</h3>
-                <p className="text-gray-600">See how professionals create stunning resumes in just minutes</p>
+              <div className="mt-5 flex items-center gap-3 rounded-xl bg-purple-50 p-4">
+                <Award className="h-5 w-5 text-purple-700" />
+                <p className="text-sm text-gray-700">Get a rule-based quality score and missing-section suggestions while editing.</p>
               </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Pricing Section */}
-      <section className="py-20 bg-white">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold mb-4">Simple, Transparent Pricing</h2>
-            <p className="text-xl text-gray-600">Choose the plan that works best for you</p>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            {/* Free Plan */}
-            <div className="bg-white border-2 border-gray-200 rounded-2xl p-8 hover:shadow-xl transition-all duration-300">
-              <div className="text-center mb-8">
-                <h3 className="text-2xl font-bold mb-2">Free</h3>
-                <div className="text-4xl font-bold mb-2">₹0</div>
-                <p className="text-gray-600">Perfect for getting started</p>
-              </div>
-              
-              <ul className="space-y-4 mb-8">
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-500" />
-                  <span>1 Professional Template</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-500" />
-                  <span>Basic Editing Tools</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-500" />
-                  <span>PDF Download</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-500" />
-                  <span>Email Support</span>
-                </li>
-              </ul>
-              
-              <button 
-                className="w-full bg-gray-100 text-gray-800 py-3 rounded-xl font-semibold hover:bg-gray-200 transition-colors"
-                onClick={handleCTA}
-              >
-                Get Started Free
-              </button>
+        <section id="plans" className="scroll-mt-20 py-16 md:py-20">
+          <div className="container mx-auto px-4">
+            <div className="mx-auto mb-10 max-w-2xl text-center">
+              <p className="text-sm font-semibold uppercase tracking-wider text-purple-700">Plans</p>
+              <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Choose your template access</h2>
+              <p className="mt-3 text-gray-600">Premium template checkout uses Razorpay and requires valid deployment configuration.</p>
             </div>
-
-            {/* Premium Plan */}
-            <div className="bg-gradient-to-br from-blue-600 to-purple-600 text-white rounded-2xl p-8 relative overflow-hidden hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
-              <div className="absolute top-4 right-4 bg-yellow-400 text-yellow-900 px-3 py-1 rounded-full text-sm font-semibold">
-                Popular
-              </div>
-              
-              <div className="text-center mb-8">
-                <h3 className="text-2xl font-bold mb-2">Premium</h3>
-                <div className="text-4xl font-bold mb-2">₹999</div>
-                <p className="text-blue-100">Unlock all features</p>
-              </div>
-              
-              <ul className="space-y-4 mb-8">
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span>All Premium Templates</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span>Advanced Editing Tools</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span>Multiple Export Formats</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span>Priority Support</span>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Check className="w-5 h-5 text-green-400" />
-                  <span>Custom Branding</span>
-                </li>
-              </ul>
-              
-              <button 
-                className="w-full bg-white text-blue-600 py-3 rounded-xl font-semibold hover:bg-gray-50 transition-colors"
-                onClick={handleCTA}
-              >
-                Upgrade to Premium
-              </button>
+            <div className="mx-auto grid max-w-3xl gap-5 md:grid-cols-2">
+              <article className="rounded-2xl border border-gray-200 bg-white p-7">
+                <h3 className="text-xl font-semibold">Basic</h3>
+                <p className="mt-3 text-3xl font-bold">Free</p>
+                <p className="mt-2 text-sm text-gray-600">Create resumes with the included template, editing tools, and PDF export.</p>
+                <button className="mt-6 w-full rounded-lg bg-purple-50 px-5 py-3 font-semibold text-purple-800 hover:bg-purple-100" onClick={handleCTA}>
+                  Get started
+                </button>
+              </article>
+              <article className="rounded-2xl border border-purple-300 bg-gradient-to-br from-purple-800 to-indigo-800 p-7 text-white shadow-lg shadow-purple-100">
+                <h3 className="text-xl font-semibold">Premium</h3>
+                <p className="mt-3 text-3xl font-bold">₹999</p>
+                <p className="mt-2 text-sm text-purple-100">Unlock the two additional resume templates through the integrated payment flow.</p>
+                <button className="mt-6 w-full rounded-lg bg-white px-5 py-3 font-semibold text-purple-800 hover:bg-purple-50" onClick={handleCTA}>
+                  View plans in the app
+                </button>
+              </article>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Testimonials */}
-      <section className="py-20 bg-gradient-to-br from-blue-50 to-purple-50">
-        <div className="container mx-auto px-4">
-          <div className="text-center mb-16">
-            <h2 className="text-4xl font-bold mb-4">Loved by Professionals</h2>
-            <p className="text-xl text-gray-600">See what our users have to say</p>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            {testimonials.map((testimonial, index) => (
-              <div key={index} className="bg-white rounded-2xl p-8 shadow-lg hover:shadow-xl transition-shadow">
-                <div className="flex items-center gap-1 mb-4">
-                  {[...Array(testimonial.rating)].map((_, i) => (
-                    <Star key={i} className="w-5 h-5 text-yellow-400 fill-current" />
-                  ))}
-                </div>
-                <p className="text-gray-600 mb-6 leading-relaxed">"{testimonial.content}"</p>
-                <div>
-                  <div className="font-semibold text-gray-900">{testimonial.name}</div>
-                  <div className="text-sm text-gray-500">{testimonial.role} at {testimonial.company}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="py-20 bg-gradient-to-r from-blue-600 to-purple-600 text-white">
-        <div className="container mx-auto px-4 text-center">
-          <h2 className="text-4xl font-bold mb-4">Ready to Build Your Future?</h2>
-          <p className="text-xl mb-8 opacity-90">Join thousands of professionals who've landed their dream jobs</p>
-          <button
-            className="bg-white text-blue-600 px-8 py-4 rounded-full font-semibold text-lg hover:shadow-xl transition-all duration-300 inline-flex items-center gap-2 group"
-            onClick={handleCTA}
-          >
-            Start Building Now
-            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-          </button>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="bg-gray-900 text-white py-16">
-        <div className="container mx-auto px-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+        <section className="bg-purple-800 py-14 text-white">
+          <div className="container mx-auto flex flex-col items-center justify-between gap-6 px-4 text-center sm:flex-row sm:text-left">
             <div>
-              <div className="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent mb-4">
-                ResumeBuilder
-              </div>
-              <p className="text-gray-400 mb-4">
-                Build professional resumes that get you hired. Trusted by professionals worldwide.
-              </p>
-              <div className="flex space-x-4">
-                <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-gray-700 cursor-pointer">
-                  <Users className="w-5 h-5" />
-                </div>
-                <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-gray-700 cursor-pointer">
-                  <TrendingUp className="w-5 h-5" />
-                </div>
-                <div className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-gray-700 cursor-pointer">
-                  <Award className="w-5 h-5" />
-                </div>
-              </div>
+              <h2 className="text-2xl font-bold">Ready to organize your next application?</h2>
+              <p className="mt-2 text-purple-100">Create a resume, save your progress, and tailor it to a role.</p>
             </div>
-            
-            <div>
-              <h3 className="font-semibold mb-4">Product</h3>
-              <ul className="space-y-2 text-gray-400">
-                <li><a href="#" className="hover:text-white transition-colors">Templates</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Features</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Pricing</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Examples</a></li>
-              </ul>
-            </div>
-            
-            <div>
-              <h3 className="font-semibold mb-4">Support</h3>
-              <ul className="space-y-2 text-gray-400">
-                <li><a href="#" className="hover:text-white transition-colors">Help Center</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Contact Us</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">FAQ</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Tutorials</a></li>
-              </ul>
-            </div>
-            
-            <div>
-              <h3 className="font-semibold mb-4">Company</h3>
-              <ul className="space-y-2 text-gray-400">
-                <li><a href="#" className="hover:text-white transition-colors">About</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Blog</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Careers</a></li>
-                <li><a href="#" className="hover:text-white transition-colors">Privacy</a></li>
-              </ul>
-            </div>
+            <button className="inline-flex shrink-0 items-center gap-2 rounded-lg bg-white px-6 py-3 font-semibold text-purple-800 hover:bg-purple-50" onClick={handleCTA}>
+              Open builder <ArrowRight className="h-5 w-5" />
+            </button>
           </div>
-          
-          <div className="border-t border-gray-800 mt-12 pt-8 text-center text-gray-400">
-            <p>&copy; 2024 ResumeBuilder. Made with ❤️ for professionals worldwide.</p>
-          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-gray-100 bg-white py-6">
+        <div className="container mx-auto flex flex-col items-center justify-between gap-3 px-4 text-sm text-gray-500 sm:flex-row">
+          <span className="font-semibold text-purple-800">Resume Builder</span>
+          <span>Resume tools with transparent, rule-based guidance.</span>
         </div>
       </footer>
 
-      {/* Auth Modal */}
       <Modal
         isOpen={openAuthModal}
         onClose={() => {
@@ -478,9 +299,7 @@ const LandingPage = () => {
       >
         <div>
           {currentPage === "login" && <Login setCurrentPage={setCurrentPage} />}
-          {currentPage === "signup" && (
-            <SignUp setCurrentPage={setCurrentPage} />
-          )}
+          {currentPage === "signup" && <SignUp setCurrentPage={setCurrentPage} />}
         </div>
       </Modal>
     </div>

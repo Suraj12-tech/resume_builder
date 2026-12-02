@@ -96,6 +96,7 @@ public class Resume {
     public static class WorkExperience {
         private String company;
         private String role;
+        private String employmentType;
         private String startDate;
         private String endDate;
         private String description;
@@ -107,9 +108,16 @@ public class Resume {
     @Builder
     public static class Education {
         private String degree;
+        private String specialization;
         private String institution;
         private String startDate;
         private String endDate;
+        private String startYear;
+        private String graduationYear;
+        private String graduationStatus;
+        private String academicScore;
+        private String gradingScale;
+        private String activeBacklogs;
     }
 
     @Data
@@ -128,6 +136,7 @@ public class Resume {
     public static class Project {
         private String title;
         private String description;
+        private List<String> technologies;
         private String github;
         private String liveDemo;
     }

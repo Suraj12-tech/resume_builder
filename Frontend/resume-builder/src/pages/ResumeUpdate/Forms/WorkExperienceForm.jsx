@@ -1,8 +1,9 @@
 import React from 'react'
 import Input from "../../../components/Inputs/Input";
 import { Plus, Trash2 } from "lucide-react";
+import AiContentAssistant from "../../../components/AiContentAssistant";
 
-const WorkExperienceForm = ({workExperience, updateArrayItem, addArrayItem, removeArrayItem}) => {
+const WorkExperienceForm = ({workExperience, updateArrayItem, addArrayItem, removeArrayItem, onAiGenerate, isAiBusy}) => {
   return (
     <div className="px-5 pt-5">
       <h2 className="text-lg font-semibold text-gray-900">Work Experience</h2>
@@ -33,6 +34,21 @@ const WorkExperienceForm = ({workExperience, updateArrayItem, addArrayItem, remo
                   updateArrayItem(index, "role", target.value)
                 }
               />
+
+              <label className="block text-xs font-medium text-slate-600">
+                Experience type
+                <select
+                  className="form-input mt-1"
+                  value={experience.employmentType || ""}
+                  onChange={({ target }) =>
+                    updateArrayItem(index, "employmentType", target.value)
+                  }
+                >
+                  <option value="">Not specified</option>
+                  <option value="INTERNSHIP">Internship</option>
+                  <option value="FULL_TIME">Full-time</option>
+                </select>
+              </label>
 
               <Input
                 label="Start Date"
@@ -66,6 +82,18 @@ const WorkExperienceForm = ({workExperience, updateArrayItem, addArrayItem, remo
                   updateArrayItem(index, "description", target.value)
                 }
               />
+              <AiContentAssistant
+                buttonLabel="Improve description with AI"
+                isBusy={isAiBusy}
+                disabled={!experience.description?.trim()}
+                onGenerate={() =>
+                  onAiGenerate("IMPROVE", {
+                    section: `work experience description for ${experience.role || `entry ${index + 1}`}`,
+                    currentContent: experience.description || "",
+                  })
+                }
+                onApply={(value) => updateArrayItem(index, "description", value)}
+              />
             </div>
 
             {workExperience.length > 1 && (
@@ -87,6 +115,7 @@ const WorkExperienceForm = ({workExperience, updateArrayItem, addArrayItem, remo
             addArrayItem({
               company: "",
               role: "",
+              employmentType: "",
               startDate: "",
               endDate: "",
               description: "",

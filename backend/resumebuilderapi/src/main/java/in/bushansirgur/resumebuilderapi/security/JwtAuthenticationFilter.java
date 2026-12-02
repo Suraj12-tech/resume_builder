@@ -33,12 +33,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         String token = null;
         String userId = null;
 
-        if (authHeader != null && authHeader.startsWith("Bearer")) {
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
             token = authHeader.substring(7);
             try {
                 userId = jwtUtil.getUserIdFromToken(token);
             } catch (Exception e) {
-                log.error("Token is not valid/available");
+                log.debug("Rejected invalid bearer token");
             }
         }
 
@@ -51,7 +51,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     SecurityContextHolder.getContext().setAuthentication(authToken);
                 }
             }catch (Exception e) {
-                log.error("Exception occured while validating the token");
+                SecurityContextHolder.clearContext();
+                log.debug("Could not establish authentication from bearer token");
             }
         }
         filterChain.doFilter(request, response);

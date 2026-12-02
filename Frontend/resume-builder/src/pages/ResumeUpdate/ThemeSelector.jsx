@@ -116,7 +116,7 @@ const ThemeSelector = ({
       toast.loading("Opening payment gateway...", { id: "payment" });
       
       // Initiate payment
-      const paymentResult = await paymentService.initiatePayment(orderData, user);
+      await paymentService.initiatePayment(orderData, user);
       
       toast.success("Payment successful! Welcome to Premium!", { id: "payment" });
       

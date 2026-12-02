@@ -1,11 +1,9 @@
-import React, { useContext, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import React, { useState } from "react";
 import Input from "../../components/Inputs/Input";
 import { validateEmail } from "../../utils/helper";
 import ProfilePhotoSelector from "../../components/Inputs/ProfilePhotoSelector";
 import axiosInstance from "../../utils/axiosInstance";
 import { API_PATHS } from "../../utils/apiPaths";
-import { UserContext } from "../../context/userContext";
 import uploadImage from "../../utils/uploadImage";
 
 const SignUp = ({setCurrentPage}) => {
@@ -19,9 +17,6 @@ const SignUp = ({setCurrentPage}) => {
   const [verificationSent, setVerificationSent] = useState(false);
   const [registeredEmail, setRegisteredEmail] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const { updateUser } = useContext(UserContext);
-  const navigate = useNavigate();
 
   // Handle SignUp Form Submit
   const handleSignUp = async (e) => {
@@ -105,9 +100,12 @@ const SignUp = ({setCurrentPage}) => {
   };
 
   return (
-    <div className="w-[90vw] md:w-[33vw] p-7 flex flex-col justify-center">
-      <h3 className="text-lg font-semibold text-black">Create an Account</h3>
-      <p className="text-xs text-slate-700 mt-[5px] mb-6">
+    <div className="flex w-[min(90vw,440px)] flex-col justify-center p-7 sm:p-8">
+      <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-50 text-indigo-700">
+        <span className="text-lg font-bold">R</span>
+      </span>
+      <h3 className="font-heading text-2xl font-bold tracking-tight text-slate-950">Create your account</h3>
+      <p className="mb-6 mt-2 text-sm text-slate-500">
         Join us today by entering your details below.
       </p>
 
@@ -152,6 +150,7 @@ const SignUp = ({setCurrentPage}) => {
           <p className="text-[13px] text-slate-800 mt-3">
             Already an account?{" "}
             <button
+              type="button"
               className="font-medium text-primary underline cursor-pointer"
               onClick={() => {
                 setCurrentPage("login");
@@ -176,6 +175,7 @@ const SignUp = ({setCurrentPage}) => {
           <p className="text-[13px] text-slate-800 mt-3">
             Back to {" "}
             <button
+              type="button"
               className="font-medium text-primary underline cursor-pointer"
               onClick={() => setCurrentPage("login")}
             >

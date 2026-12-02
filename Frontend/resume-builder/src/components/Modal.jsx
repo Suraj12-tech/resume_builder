@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
 const Modal = ({
   children,
@@ -15,14 +15,57 @@ const Modal = ({
   secondaryActionBtnText,
   onSecondaryActionClick,
 }) => {
+  const closeButtonRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeButtonRef.current?.focus();
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onCloseRef.current?.();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-center items-center w-full h-full bg-black/40">
+    <div
+      className="fixed inset-0 z-50 flex h-full w-full items-center justify-center bg-slate-950/40 p-3 backdrop-blur-[2px] sm:p-5"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose?.();
+      }}
+    >
       {/* Modal Content */}
       <div
-        className={`relative flex flex-col bg-white shadow-lg rounded-lg overflow-hidden 
+        className={`animate-modal-in relative flex max-h-[92vh] max-w-full flex-col overflow-hidden rounded-2xl bg-white shadow-2xl
         `}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title || "Dialog"}
+        onKeyDown={(event) => {
+          if (event.key !== "Tab") return;
+          const focusable = event.currentTarget.querySelectorAll(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          );
+          if (!focusable.length) return;
+          const first = focusable[0];
+          const last = focusable[focusable.length - 1];
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }}
       >
         {/* Modal Header */}
         {!hideHeader && (
@@ -32,6 +75,7 @@ const Modal = ({
             <div className="flex items-center gap-3 mr-12">
               {showSecondaryActionBtn && (
                 <button
+                  ref={closeButtonRef}
                   className="btn-small-light"
                   onClick={() => onSecondaryActionClick()}
                 >

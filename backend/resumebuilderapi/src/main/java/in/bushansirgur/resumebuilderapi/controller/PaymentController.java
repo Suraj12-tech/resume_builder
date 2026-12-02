@@ -2,6 +2,7 @@ package in.bushansirgur.resumebuilderapi.controller;
 
 import com.razorpay.RazorpayException;
 import in.bushansirgur.resumebuilderapi.document.Payment;
+import in.bushansirgur.resumebuilderapi.dto.PaymentResponse;
 import in.bushansirgur.resumebuilderapi.service.PaymentService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -9,9 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import static in.bushansirgur.resumebuilderapi.util.AppConstants.*;
 
@@ -48,20 +47,22 @@ public class PaymentController {
     }
 
     @PostMapping(VERIFY)
-    public ResponseEntity<?> verifyPayment(@RequestBody Map<String, String> request) throws RazorpayException {
+    public ResponseEntity<?> verifyPayment(@RequestBody Map<String, String> request,
+                                           Authentication authentication) throws RazorpayException {
         //Step 1: Validate the request
         String razorpayOrderId = request.get("razorpay_order_id");
         String razorpayPaymentId = request.get("razorpay_payment_id");
         String razorpaySignature = request.get("razorpay_signature");
 
-        if (Objects.isNull(razorpayOrderId) ||
-                Objects.isNull(razorpayPaymentId) ||
-                Objects.isNull(razorpaySignature)) {
+        if (razorpayOrderId == null || razorpayOrderId.isBlank() || razorpayOrderId.length() > 128
+                || razorpayPaymentId == null || razorpayPaymentId.isBlank() || razorpayPaymentId.length() > 128
+                || razorpaySignature == null || razorpaySignature.isBlank() || razorpaySignature.length() > 512) {
             return ResponseEntity.badRequest().body(Map.of("message", "Missing required payment parameters"));
         }
 
         //Step 2: Call the service method
-        boolean isValid = paymentService.verifyPayment(razorpayOrderId, razorpayPaymentId, razorpaySignature);
+        boolean isValid = paymentService.verifyPayment(
+                authentication.getPrincipal(), razorpayOrderId, razorpayPaymentId, razorpaySignature);
 
         //Step 3: return the response
         if (isValid) {
@@ -76,19 +77,15 @@ public class PaymentController {
 
     @GetMapping(HISTORY)
     public ResponseEntity<?> getPaymentHistory(Authentication authentication) {
-        //Step 1: Call the service
-        List<Payment> payments = paymentService.getUserPayments(authentication.getPrincipal());
-
-        //Step 2: return the response
-        return ResponseEntity.ok(payments);
+        return ResponseEntity.ok(paymentService.getUserPayments(authentication.getPrincipal()).stream()
+                .map(PaymentResponse::from)
+                .toList());
     }
 
     @GetMapping(ORDER_DETAILS)
-    public ResponseEntity<?> getOrderDetails(@PathVariable String orderId) {
-        //Step 1: Call the service method
-        Payment paymentDetails = paymentService.getPaymentDetails(orderId);
-
-        //Step 2: return response
-        return ResponseEntity.ok(paymentDetails);
+    public ResponseEntity<PaymentResponse> getOrderDetails(@PathVariable String orderId,
+                                                           Authentication authentication) {
+        Payment paymentDetails = paymentService.getPaymentDetails(orderId, authentication.getPrincipal());
+        return ResponseEntity.ok(PaymentResponse.from(paymentDetails));
     }
 }

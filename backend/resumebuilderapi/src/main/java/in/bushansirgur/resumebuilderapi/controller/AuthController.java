@@ -17,8 +17,6 @@ import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.view.RedirectView;
 
 import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Objects;
 
@@ -38,24 +36,18 @@ public class AuthController {
 
     @PostMapping(REGISTER)
     public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
-        log.info("Inside AuthController - register(): {}", request);
         AuthResponse response = authService.register(request);
-        log.info("Response from service: {}", response);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
     @GetMapping(VERIFY_EMAIL)
     public RedirectView verifyEmail(@RequestParam String token) {
-        log.info("Inside AuthController - verifyEmail(): {}", token);
         try {
             authService.verifyEmail(token);
             return new RedirectView(frontendUrl + "/?emailVerified=success");
         } catch (Exception ex) {
-            log.error("Email verification failed", ex);
-            String reason = URLEncoder.encode(
-                    ex.getMessage() != null ? ex.getMessage() : "Verification failed",
-                    StandardCharsets.UTF_8);
-            return new RedirectView(frontendUrl + "/?emailVerified=failed&reason=" + reason);
+            log.warn("Email verification failed");
+            return new RedirectView(frontendUrl + "/?emailVerified=failed");
         }
     }
 
@@ -86,7 +78,9 @@ public class AuthController {
         authService.resendVerification(email);
 
         //Step 4: Return response
-        return ResponseEntity.ok(Map.of("success", true, "message", "Verification email sent"));
+        return ResponseEntity.ok(Map.of(
+                "success", true,
+                "message", "If the account requires verification, a message will be sent"));
     }
 
     @GetMapping(PROFILE)

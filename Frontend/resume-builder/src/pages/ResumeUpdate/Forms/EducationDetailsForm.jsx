@@ -39,6 +39,16 @@ const EducationDetailsForm = ({
               />
 
               <Input
+                label="Specialization / branch"
+                placeholder="Computer Science"
+                type="text"
+                value={education.specialization || ""}
+                onChange={({ target }) =>
+                  updateArrayItem(index, "specialization", target.value)
+                }
+              />
+
+              <Input
                 label="Start Date"
                 type="month"
                 value={education.startDate || ""}
@@ -56,6 +66,83 @@ const EducationDetailsForm = ({
                 }
               />
             </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Input
+                label="Start year"
+                type="number"
+                min="1900"
+                max="2200"
+                value={education.startYear || ""}
+                onChange={({ target }) =>
+                  updateArrayItem(index, "startYear", target.value)
+                }
+              />
+              <Input
+                label="Graduation year"
+                type="number"
+                min="1900"
+                max="2200"
+                value={education.graduationYear || ""}
+                onChange={({ target }) =>
+                  updateArrayItem(index, "graduationYear", target.value)
+                }
+              />
+              <label className="block text-xs font-medium text-slate-600">
+                Graduation status
+                <select
+                  className="form-input mt-1"
+                  value={education.graduationStatus || ""}
+                  onChange={({ target }) =>
+                    updateArrayItem(index, "graduationStatus", target.value)
+                  }
+                >
+                  <option value="">Not specified</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="EXPECTED">Expected</option>
+                </select>
+              </label>
+              <label className="block text-xs font-medium text-slate-600">
+                Grading system
+                <select
+                  className="form-input mt-1"
+                  value={education.gradingScale || ""}
+                  onChange={({ target }) =>
+                    updateArrayItem(index, "gradingScale", target.value)
+                  }
+                >
+                  <option value="">Not specified</option>
+                  <option value="CGPA_10">CGPA (out of 10)</option>
+                  <option value="CGPA_4">CGPA (out of 4)</option>
+                  <option value="PERCENTAGE">Percentage</option>
+                </select>
+              </label>
+              <Input
+                label={`Academic score${education.gradingScale === "PERCENTAGE" ? " (%)" : education.gradingScale?.startsWith("CGPA") ? ` (${education.gradingScale === "CGPA_4" ? "out of 4" : "out of 10"})` : ""}`}
+                placeholder="Optional"
+                type="number"
+                min="0"
+                max={education.gradingScale === "PERCENTAGE" ? "100" : education.gradingScale === "CGPA_4" ? "4" : "10"}
+                step="any"
+                value={education.academicScore ?? ""}
+                onChange={({ target }) =>
+                  updateArrayItem(index, "academicScore", target.value)
+                }
+              />
+              <Input
+                label="Active backlogs (optional)"
+                type="number"
+                min="0"
+                step="1"
+                value={education.activeBacklogs ?? ""}
+                onChange={({ target }) =>
+                  updateArrayItem(index, "activeBacklogs", target.value)
+                }
+              />
+            </div>
+            <p className="mt-2 text-xs text-gray-500">
+              Academic score and backlog details are used for eligibility analysis and are not printed on your resume.
+            </p>
 
             {educationInfo.length > 1 && (
               <button
@@ -75,9 +162,16 @@ const EducationDetailsForm = ({
           onClick={() =>
             addArrayItem({
               degree: "",
+              specialization: "",
               institution: "",
               startDate: "",
               endDate: "",
+              startYear: "",
+              graduationYear: "",
+              graduationStatus: "",
+              academicScore: "",
+              gradingScale: "",
+              activeBacklogs: "",
             })
           }
         >

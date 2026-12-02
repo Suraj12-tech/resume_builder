@@ -1,8 +1,9 @@
 import React from 'react'
 import ProfilePhotoSelector from "../../../components/Inputs/ProfilePhotoSelector";
 import Input from "../../../components/Inputs/Input";
+import AiContentAssistant from "../../../components/AiContentAssistant";
 
-const ProfileInfoForm = ({profileData, updateSection}) => {
+const ProfileInfoForm = ({profileData, updateSection, onAiGenerate, isAiBusy}) => {
   return (
     <div className="px-5 pt-5">
       <h2 className="text-lg font-semibold text-gray-900">
@@ -47,6 +48,17 @@ const ProfileInfoForm = ({profileData, updateSection}) => {
               rows={4}
               value={profileData.summary || ""}
               onChange={({ target }) => updateSection("summary", target.value)}
+            />
+            <AiContentAssistant
+              buttonLabel="Generate professional summary"
+              isBusy={isAiBusy}
+              onGenerate={() =>
+                onAiGenerate("SUMMARY", {
+                  section: "professional summary",
+                  currentContent: profileData.summary || "",
+                })
+              }
+              onApply={(value) => updateSection("summary", value)}
             />
           </div>
         </div>
