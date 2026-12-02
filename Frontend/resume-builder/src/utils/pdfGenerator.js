@@ -1,6 +1,5 @@
-import html2canvas from 'html2canvas';
+import html2canvas from 'html2canvas-pro';
 import jsPDF from 'jspdf';
-import { fixTailwindColors } from './helper';
 
 // Size helpers
 const MB = 1024 * 1024;
@@ -28,14 +27,11 @@ export const generatePDFFromElement = async (element, filename = 'resume.pdf', o
 
     document.body.appendChild(clone);
 
-    // Tailwind v4 uses oklch colors that html2canvas can't parse; normalize to rgb
-    fixTailwindColors(clone);
-
     // Render to canvas
     const canvas = await html2canvas(clone, {
       scale,
       useCORS: true,
-      allowTaint: true,
+      allowTaint: false,
       backgroundColor: '#ffffff',
       width: clone.scrollWidth,
       height: clone.scrollHeight,
@@ -48,24 +44,16 @@ export const generatePDFFromElement = async (element, filename = 'resume.pdf', o
 
     // Prepare PDF paging
     const imgWidth = 210;  // A4 width in mm
-    const pageHeight = 295; // A4 height in mm
+    const pageHeight = 297; // A4 height in mm
     const imgHeight = (canvas.height * imgWidth) / canvas.width;
-    let heightLeft = imgHeight;
 
     const pdf = new jsPDF('p', 'mm', 'a4');
     pdf.setProperties({ title: filename || 'Resume' });
-    let position = 0;
+    const pageCount = Math.max(1, Math.ceil(imgHeight / pageHeight - 0.0001));
 
-    // First page
-    pdf.addImage(dataUrl, 'JPEG', 0, position, imgWidth, imgHeight);
-    heightLeft -= pageHeight;
-
-    // Additional pages (repeat image with offset)
-    while (heightLeft > 0) {
-      position = heightLeft - imgHeight;
-      pdf.addPage();
-      pdf.addImage(dataUrl, 'JPEG', 0, position, imgWidth, imgHeight);
-      heightLeft -= pageHeight;
+    for (let page = 0; page < pageCount; page += 1) {
+      if (page > 0) pdf.addPage();
+      pdf.addImage(dataUrl, 'JPEG', 0, -page * pageHeight, imgWidth, imgHeight);
     }
 
     return pdf;

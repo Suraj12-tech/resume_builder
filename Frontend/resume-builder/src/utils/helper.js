@@ -1,5 +1,5 @@
 import moment from 'moment'
-import html2canvas from "html2canvas";
+import html2canvas from "html2canvas-pro";
 
 export const validateEmail = (email) => {
   const regex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -72,26 +72,16 @@ export function formatYearMonth(yearMonth) {
   return yearMonth ? moment(yearMonth, "YYYY-MM").format("MMM YYYY") : "";
 }
 
-export const fixTailwindColors = (element) => {
-  const elements = element.querySelectorAll("*");
-
-  elements.forEach((el) => {
-    const style = window.getComputedStyle(el);
-
-    ["color", "backgroundColor", "borderColor"].forEach((prop) => {
-      const value = style[prop];
-      if (value.includes("oklch")) {
-        el.style[prop] = "#000"; // or any safe fallback
-      }
-    });
-  });
-};
-
 // convert component to image
 export async function captureElementAsImage(element) {
   if (!element) throw new Error("No element provided");
 
-  const canvas = await html2canvas(element);
+  const canvas = await html2canvas(element, {
+    scale: 1,
+    useCORS: true,
+    allowTaint: false,
+    backgroundColor: "#ffffff",
+  });
   return canvas.toDataURL("image/png");
 }
 

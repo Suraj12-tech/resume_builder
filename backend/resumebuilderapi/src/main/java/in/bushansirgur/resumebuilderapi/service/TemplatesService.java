@@ -29,15 +29,15 @@ public class TemplatesService {
         Boolean isPremium = PREMIUM.equalsIgnoreCase(authResponse.getSubscriptionPlan());
 
         if (isPremium) {
-            availableTemplates = List.of("01", "02", "03");
+            availableTemplates = List.of("01", "02", "03", "04", "05");
         }else {
-            availableTemplates = List.of("01");
+            availableTemplates = List.of("01", "04", "05");
         }
 
         //Step 3: Add the data into map
         Map<String, Object> restrictions = new HashMap<>();
         restrictions.put("availableTemplates", availableTemplates);
-        restrictions.put("allTemplates", List.of("01", "02", "03"));
+        restrictions.put("allTemplates", List.of("01", "02", "03", "04", "05"));
         restrictions.put("subscriptionPlan", authResponse.getSubscriptionPlan());
         restrictions.put("isPremium", isPremium);
 

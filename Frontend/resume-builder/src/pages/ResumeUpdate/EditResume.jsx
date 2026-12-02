@@ -24,11 +24,12 @@ import ProjectsDetailFrom from "./Forms/ProjectsDetailFrom";
 import CertificationInfoFrom from "./Forms/CertificationInfoFrom";
 import AdditionalInfoFrom from "./Forms/AdditionalInfoFrom";
 import RenderResume from "../../components/ResumeTemplates/RenderResume";
-import { captureElementAsImage, dataURLtoFile, fixTailwindColors } from "../../utils/helper";
+import { captureElementAsImage, dataURLtoFile } from "../../utils/helper";
 import ThemeSelector from "./ThemeSelector";
 import Modal from "../../components/Modal";
 import EmailPopup from "../../components/EmailPopup";
 import { downloadPDF } from "../../utils/pdfGenerator";
+import { createAtsResumePdf, downloadAtsResumePdf } from "../../utils/atsResumePdf";
 import ResumeInsightsPanel from "../../components/ResumeInsightsPanel";
 import { createResumePayload, normalizeResumeData } from "../../utils/resumePersistence";
 
@@ -131,6 +132,7 @@ const EditResume = () => {
   const saveTimerRef = useRef(null);
   const savePromiseRef = useRef(null);
   const saveRequestedRef = useRef(false);
+  const needsImageUploadRef = useRef(false);
 
   resumeDataRef.current = resumeData;
 
@@ -598,6 +600,7 @@ const EditResume = () => {
       const loadedResume = normalizeResumeData(response.data, resumeDataRef.current);
       const needsThumbnail = !loadedResume.thumbnailLink;
       isDirtyRef.current = needsThumbnail;
+      needsImageUploadRef.current = needsThumbnail;
       revisionRef.current = needsThumbnail ? 1 : 0;
       resumeDataRef.current = loadedResume;
       setResumeData(loadedResume);
@@ -620,10 +623,11 @@ const EditResume = () => {
       saveRequestedRef.current = true;
       return savePromiseRef.current;
     }
-    if (!isDirtyRef.current) return true;
+    if (!isDirtyRef.current && !needsImageUploadRef.current) return true;
 
     const revisionBeingSaved = revisionRef.current;
     const resumeBeingSaved = resumeDataRef.current;
+    let resumeDataSaved = false;
     setSaveStatus("Saving...");
     setIsSaving(true);
 
@@ -633,12 +637,17 @@ const EditResume = () => {
           API_PATHS.RESUME.UPDATE(resumeId),
           createResumePayload(resumeBeingSaved)
         );
+        resumeDataSaved = true;
+        if (revisionRef.current === revisionBeingSaved) {
+          isDirtyRef.current = false;
+        }
+        needsImageUploadRef.current = true;
+        setSaveStatus("Resume details saved; updating preview...");
 
         if (!resumeRef.current) {
-          throw new Error("Resume preview is not ready. Please try saving again.");
+          throw new Error("Resume details saved, but the preview is not ready to update.");
         }
 
-        fixTailwindColors(resumeRef.current);
         const imageDataUrl = await captureElementAsImage(resumeRef.current);
         const thumbnailFile = dataURLtoFile(imageDataUrl, `resume-${resumeId}.png`);
         const formData = new FormData();
@@ -655,8 +664,9 @@ const EditResume = () => {
         );
         const { thumbnailLink, profilePreviewUrl } = uploadResponse.data || {};
         if (!thumbnailLink) {
-          throw new Error("Resume details were saved, but the preview could not be updated.");
+          throw new Error("Resume details saved, but the preview could not be updated.");
         }
+        needsImageUploadRef.current = false;
 
         setResumeData((current) => ({
           ...current,
@@ -680,12 +690,21 @@ const EditResume = () => {
         return true;
       } catch (error) {
         console.error("Error saving resume:", error);
-        setSaveStatus("Save failed");
-        toast.error(
-          error.response?.data?.message ||
-            error.message ||
-            "Resume could not be saved. Your entered details are still available to retry."
-        );
+        if (resumeDataSaved) {
+          setSaveStatus("Resume saved; preview update failed");
+          toast.error(
+            error.response?.data?.message ||
+              error.message ||
+              "Your resume details were saved, but the preview image could not be updated. Retry Save Resume."
+          );
+        } else {
+          setSaveStatus("Save failed");
+          toast.error(
+            error.response?.data?.message ||
+              error.message ||
+              "Resume could not be saved. Your entered details are still available to retry."
+          );
+        }
         return false;
       } finally {
         setIsSaving(false);
@@ -699,7 +718,7 @@ const EditResume = () => {
       savePromiseRef.current = null;
       if (saveRequestedRef.current) {
         saveRequestedRef.current = false;
-        if (isDirtyRef.current) {
+        if (isDirtyRef.current || needsImageUploadRef.current) {
           window.setTimeout(() => saveResumeRef.current?.(), 0);
         }
       }
@@ -710,7 +729,7 @@ const EditResume = () => {
   saveResumeRef.current = saveResume;
 
   useEffect(() => {
-    if (!isResumeLoaded || !isDirtyRef.current) return undefined;
+    if (!isResumeLoaded || (!isDirtyRef.current && !needsImageUploadRef.current)) return undefined;
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
       saveResumeRef.current();
@@ -740,7 +759,7 @@ const EditResume = () => {
 
   const handleSaveAndExit = async () => {
     const saved = await saveResume();
-    if (saved && !isDirtyRef.current) {
+    if (saved && !isDirtyRef.current && !needsImageUploadRef.current) {
       toast.success("Resume saved successfully.");
       navigate("/dashboard");
     }
@@ -761,8 +780,13 @@ const EditResume = () => {
   };
 
   // download resume
-  const downloadResume = () => {
-    downloadPDF(resumeDownloadRef.current, resumeData.title);
+  const downloadResume = async () => {
+    const filename = (resumeData.title || "resume").replace(/[<>:"/\\|?*]+/g, "-");
+    if (resumeData?.template?.theme === "05") {
+      downloadAtsResumePdf(resumeData, filename);
+      return;
+    }
+    await downloadPDF(resumeDownloadRef.current, filename);
   };
 
   // Function to update baseWidth based on the resume container size
@@ -943,7 +967,7 @@ const EditResume = () => {
                   template: value || prevState.template,
                 }));
               }}
-              resumeData={null}
+              resumeData={resumeData}
               onClose={() => setOpenThemeSelector(false)}
             />
           </div>
@@ -962,12 +986,14 @@ const EditResume = () => {
           secondaryActionBtnIcon={<Mail className="text-[16px]" />}
           onSecondaryActionClick={() => setOpenEmailPopup(true)}
         >
-          <div ref={resumeDownloadRef} className="w-[98vw] h-[90vh]">
-            <RenderResume
-              templateId={resumeData?.template?.theme || ""}
-              resumeData={resumeData}
-              colorPalette={resumeData?.template?.colorPalette || []}
-            />
+          <div ref={resumeDownloadRef} className="h-[min(84vh,1000px)] w-[min(94vw,1100px)] overflow-auto">
+            <div className="mx-auto w-full max-w-[794px]">
+              <RenderResume
+                templateId={resumeData?.template?.theme || ""}
+                resumeData={resumeData}
+                colorPalette={resumeData?.template?.colorPalette || []}
+              />
+            </div>
           </div>
         </Modal>
 
@@ -976,6 +1002,11 @@ const EditResume = () => {
           onClose={() => setOpenEmailPopup(false)}
           resumeTitle={resumeData.title}
           resumePreviewRef={resumeDownloadRef}
+          createPdfBlob={
+            resumeData?.template?.theme === "05"
+              ? () => createAtsResumePdf(resumeData).output("blob")
+              : undefined
+          }
         />
     </DashboardLayout>
   );

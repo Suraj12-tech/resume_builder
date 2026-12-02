@@ -20,6 +20,7 @@ import ProfileInfoCard from "../components/Cards/ProfileInfoCard";
 import { UserContext } from "../context/userContext";
 import Login from "./Auth/Login";
 import SignUp from "./Auth/SignUp";
+import { resumeTemplates } from "../utils/data";
 
 const LandingPage = () => {
   const { user } = useContext(UserContext);
@@ -75,8 +76,8 @@ const LandingPage = () => {
     },
     {
       icon: <LayoutTemplate className="h-7 w-7 text-purple-700" />,
-      title: "Three resume templates",
-      description: "Choose from three resume layouts and customize the color palette to suit your style.",
+      title: "Five resume templates",
+      description: "Choose from three free and two premium layouts, with customizable accent colors.",
     },
     {
       icon: <Download className="h-7 w-7 text-purple-700" />,
@@ -208,28 +209,30 @@ const LandingPage = () => {
           <div className="container mx-auto grid items-center gap-10 px-4 lg:grid-cols-2">
             <div>
               <p className="text-sm font-semibold uppercase tracking-wider text-purple-700">Resume design</p>
-              <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Three layouts. Your choice of color.</h2>
+              <h2 className="mt-3 text-3xl font-bold sm:text-4xl">Five layouts. Your choice of color.</h2>
               <p className="mt-4 leading-relaxed text-gray-600">
                 Preview your saved content in the available templates, choose from the built-in color palettes, then download a PDF.
               </p>
               <ul className="mt-6 space-y-3 text-sm text-gray-700">
-                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />One template is included with the Basic plan.</li>
-                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />Two additional templates are available with Premium access.</li>
-                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />Generated PDFs preserve the selected resume layout.</li>
+                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />Three templates are included with the Basic plan.</li>
+                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />Two additional designs remain available with Premium access.</li>
+                <li className="flex gap-3"><Check className="h-5 w-5 shrink-0 text-purple-700" />ATS-Friendly Tech exports selectable, searchable PDF text.</li>
               </ul>
               <button className="mt-7 inline-flex items-center gap-2 font-semibold text-purple-800 hover:text-purple-950" onClick={handleCTA}>
                 Open the resume builder <ArrowRight className="h-4 w-4" />
               </button>
             </div>
             <div className="rounded-2xl border border-purple-100 bg-white p-5 shadow-sm sm:p-8">
-              <div className="grid grid-cols-3 gap-3">
-                {["01", "02", "03"].map((template, index) => (
-                  <div key={template} className="rounded-xl border border-gray-100 bg-gray-50 p-3 text-center sm:p-5">
-                    <div className={`mx-auto flex h-24 items-center justify-center rounded-lg ${index === 0 ? "bg-cyan-100" : index === 1 ? "bg-indigo-100" : "bg-emerald-100"}`}>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {resumeTemplates.map((template, index) => (
+                  <div key={template.id} className="rounded-xl border border-gray-100 bg-gray-50 p-3 text-center sm:p-4">
+                    <div className={`mx-auto flex h-24 items-center justify-center rounded-lg ${template.isPremium ? "bg-indigo-100" : index === 0 ? "bg-cyan-100" : "bg-emerald-100"}`}>
                       <FileText className="h-9 w-9 text-purple-700" />
                     </div>
-                    <p className="mt-3 text-sm font-semibold">Template {template}</p>
-                    {index > 0 && <p className="mt-1 text-xs text-purple-700">Premium</p>}
+                    <p className="mt-3 text-xs font-semibold">{template.name}</p>
+                    <p className={`mt-1 text-[10px] ${template.isPremium ? "text-amber-700" : "text-emerald-700"}`}>
+                      {template.isPremium ? "Premium" : "Free"}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -252,7 +255,7 @@ const LandingPage = () => {
               <article className="rounded-2xl border border-gray-200 bg-white p-7">
                 <h3 className="text-xl font-semibold">Basic</h3>
                 <p className="mt-3 text-3xl font-bold">Free</p>
-                <p className="mt-2 text-sm text-gray-600">Create resumes with the included template, editing tools, and PDF export.</p>
+                <p className="mt-2 text-sm text-gray-600">Choose from three free templates, editing tools, and PDF export.</p>
                 <button className="mt-6 w-full rounded-lg bg-purple-50 px-5 py-3 font-semibold text-purple-800 hover:bg-purple-100" onClick={handleCTA}>
                   Get started
                 </button>

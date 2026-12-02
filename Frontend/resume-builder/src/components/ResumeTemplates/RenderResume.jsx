@@ -2,6 +2,8 @@ import React from "react";
 import TemplateOne from "./TemplateOne";
 import TemplateTwo from "./TemplateTwo";
 import TemplateThree from "./TemplateThree";
+import TemplateFour from "./TemplateFour";
+import TemplateFive from "./TemplateFive";
 
 const RenderResume = ({
   templateId,
@@ -34,6 +36,10 @@ const RenderResume = ({
           containerWidth={containerWidth}
         />
       );
+    case "04":
+      return <TemplateFour resumeData={resumeData} colorPalette={colorPalette} />;
+    case "05":
+      return <TemplateFive resumeData={resumeData} colorPalette={colorPalette} />;
     default:
       return (
         <TemplateOne

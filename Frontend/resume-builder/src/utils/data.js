@@ -5,21 +5,43 @@ import TEMPLATE_THREE_IMG from '../assets/template-three.png'
 export const resumeTemplates = [
   {
     id:'01',
+    name: 'Classic',
+    description: 'A clear, balanced resume layout for any career stage.',
     thumbnailImg: TEMPLATE_ONE_IMG,
     colorPaletteCode: 'themeOne',
     isPremium: false
   },
   {
     id:'02',
+    name: 'Professional',
+    description: 'A polished, traditional layout with a strong visual header.',
     thumbnailImg: TEMPLATE_TWO_IMG,
     colorPaletteCode: 'themeTwo',
     isPremium: true
   },
   {
     id:'03',
+    name: 'Executive',
+    description: 'A confident layout designed to emphasize senior experience.',
     thumbnailImg: TEMPLATE_THREE_IMG,
     colorPaletteCode: 'themeThree',
     isPremium: true
+  },
+  {
+    id:'04',
+    name: 'Modern Professional',
+    description: 'An elegant two-column resume with a customizable accent.',
+    thumbnailImg: null,
+    colorPaletteCode: 'themeFour',
+    isPremium: false
+  },
+  {
+    id:'05',
+    name: 'ATS-Friendly Tech',
+    description: 'A clean single-column layout with selectable PDF text.',
+    thumbnailImg: null,
+    colorPaletteCode: 'themeFive',
+    isPremium: false
   }
 ]
 
@@ -69,7 +91,21 @@ export const themeColorPalette = {
     ["#F7F7F7", "#E4E4E4", "#CFCFCF", "#4A4A4A", "#222222"],
     ["#E3F2FD", "#90CAF9", "#a8d2f4", "#1E88E5", "#0D47A1"],
     ["#E9FBF8", "#B4EFE7", "#93E2DA", "#2AC9A0", "#3D4C5A"],
-  ]
+  ],
+  themeFour: [
+    ["#F1F5F9", "#DCE7F3", "#C7D7EA", "#4F6F9F", "#243247"],
+    ["#F5F3FF", "#E9D5FF", "#DDD6FE", "#7C3AED", "#312E51"],
+    ["#ECFDF5", "#D1FAE5", "#A7F3D0", "#059669", "#263D35"],
+    ["#FFF7ED", "#FFEDD5", "#FED7AA", "#EA580C", "#49382F"],
+    ["#F0F9FF", "#E0F2FE", "#BAE6FD", "#0284C7", "#263B4A"],
+  ],
+  themeFive: [
+    ["#FFFFFF", "#F1F5F9", "#E2E8F0", "#334155", "#172033"],
+    ["#FFFFFF", "#EEF2FF", "#E0E7FF", "#4F46E5", "#1E1B4B"],
+    ["#FFFFFF", "#ECFDF5", "#D1FAE5", "#047857", "#15362F"],
+    ["#FFFFFF", "#FFF7ED", "#FFEDD5", "#C2410C", "#3F2B20"],
+    ["#FFFFFF", "#F0F9FF", "#E0F2FE", "#0369A1", "#1E3445"],
+  ],
 };
 
 export const DUMMY_RESUME_DATA = {

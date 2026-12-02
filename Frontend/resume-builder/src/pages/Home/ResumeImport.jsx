@@ -8,6 +8,10 @@ import { createResumePayload, normalizeResumeData } from "../../utils/resumePers
 import { resumeTemplates, themeColorPalette } from "../../utils/data";
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const getTemplatePalettes = (templateId) => {
+  const definition = resumeTemplates.find((item) => item.id === templateId);
+  return themeColorPalette[definition?.colorPaletteCode] || themeColorPalette.themeOne;
+};
 const DEFAULT_RESUME = {
   title: "",
   thumbnailLink: "",
@@ -52,7 +56,7 @@ const ResumeImport = () => {
         }
       })
       .catch(() => {
-        if (active) setTemplateOptions(["01"]);
+        if (active) setTemplateOptions(["01", "04", "05"]);
       });
     return () => { active = false; };
   }, []);
@@ -184,7 +188,7 @@ const ResumeImport = () => {
         title: title.trim(),
         template: {
           theme: template,
-          colorPalette: themeColorPalette.themeOne[paletteIndex] || themeColorPalette.themeOne[0],
+          colorPalette: getTemplatePalettes(template)[paletteIndex] || getTemplatePalettes(template)[0],
         },
       });
       const response = await axiosInstance.post(API_PATHS.RESUME.CREATE, payload);
@@ -332,14 +336,14 @@ const ResumeImport = () => {
                 <Field label="Resume title" value={title} onChange={setTitle} />
                 <label className="block text-xs font-medium text-slate-600">
                   Template
-                  <select className="form-input mt-1 w-full" value={template} onChange={(event) => setTemplate(event.target.value)}>
-                    {resumeTemplates.filter((item) => templateOptions.includes(item.id)).map((item) => <option key={item.id} value={item.id}>Template {item.id}</option>)}
+                  <select className="form-input mt-1 w-full" value={template} onChange={(event) => { setTemplate(event.target.value); setPaletteIndex(0); }}>
+                    {resumeTemplates.filter((item) => templateOptions.includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.name}{item.isPremium ? " · Premium" : " · Free"}</option>)}
                   </select>
                 </label>
                 <label className="block text-xs font-medium text-slate-600">
                   Color palette
                   <select className="form-input mt-1 w-full" value={paletteIndex} onChange={(event) => setPaletteIndex(Number(event.target.value))}>
-                    {themeColorPalette.themeOne.map((colors, index) => <option key={colors.join("-")} value={index}>Palette {index + 1}</option>)}
+                    {getTemplatePalettes(template).map((colors, index) => <option key={colors.join("-")} value={index}>Palette {index + 1}</option>)}
                   </select>
                 </label>
               </div>

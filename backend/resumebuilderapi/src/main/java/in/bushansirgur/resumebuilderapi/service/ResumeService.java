@@ -287,10 +287,11 @@ public class ResumeService {
     private void validateTemplateAccess(Resume.Template template, AuthResponse user) {
         if (template == null || template.getTheme() == null) return;
         String theme = template.getTheme();
-        if (!List.of("01", "02", "03").contains(theme)) {
+        if (!List.of("01", "02", "03", "04", "05").contains(theme)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Choose a supported resume template.");
         }
-        if (!"01".equals(theme) && !PREMIUM.equalsIgnoreCase(user.getSubscriptionPlan())) {
+        if (List.of("02", "03").contains(theme)
+                && !PREMIUM.equalsIgnoreCase(user.getSubscriptionPlan())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Upgrade your plan to use this template.");
         }
     }

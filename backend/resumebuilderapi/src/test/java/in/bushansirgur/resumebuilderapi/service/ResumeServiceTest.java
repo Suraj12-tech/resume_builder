@@ -140,6 +140,20 @@ class ResumeServiceTest {
     }
 
     @Test
+    void freeUserCanCreateBothNewFreeTemplates() {
+        when(resumeRepository.save(any(Resume.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        for (String templateId : List.of("04", "05")) {
+            CreateResumeRequest request = new CreateResumeRequest();
+            request.setTitle("Resume " + templateId);
+            request.setTemplate(Resume.Template.builder().theme(templateId).build());
+
+            Resume created = resumeService.createResume(request, principal);
+
+            assertEquals(templateId, created.getTemplate().getTheme());
+        }
+    }
+
+    @Test
     void freeUserCannotChangeExistingResumeToPremiumTemplate() {
         Resume existing = Resume.builder().id("resume-1").userId("owner-1").build();
         when(resumeRepository.findByUserIdAndId("owner-1", "resume-1"))
@@ -151,6 +165,24 @@ class ResumeServiceTest {
         assertThrows(org.springframework.web.server.ResponseStatusException.class,
                 () -> resumeService.updateResume("resume-1", update, principal));
         verify(resumeRepository, never()).save(any(Resume.class));
+    }
+
+    @Test
+    void freeUserCanChangeExistingResumeToNewFreeTemplates() {
+        Resume existing = Resume.builder().id("resume-1").userId("owner-1").build();
+        when(resumeRepository.findByUserIdAndId("owner-1", "resume-1"))
+                .thenReturn(Optional.of(existing));
+        when(resumeRepository.save(any(Resume.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        for (String templateId : List.of("04", "05")) {
+            Resume update = Resume.builder()
+                    .template(Resume.Template.builder().theme(templateId).build())
+                    .build();
+
+            Resume saved = resumeService.updateResume("resume-1", update, principal);
+
+            assertEquals(templateId, saved.getTemplate().getTheme());
+        }
     }
 
     @Test

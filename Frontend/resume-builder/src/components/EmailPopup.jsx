@@ -5,7 +5,7 @@ import axiosInstance from "../utils/axiosInstance";
 import { API_PATHS } from "../utils/apiPaths";
 import { generatePDFBlob } from "../utils/pdfGenerator";
 
-const EmailPopup = ({ isOpen, onClose, resumeTitle, resumePreviewRef }) => {
+const EmailPopup = ({ isOpen, onClose, resumeTitle, resumePreviewRef, createPdfBlob }) => {
   const [emailData, setEmailData] = useState({
     recipientEmail: "",
     subject: `Resume - ${resumeTitle}`,
@@ -43,7 +43,9 @@ const EmailPopup = ({ isOpen, onClose, resumeTitle, resumePreviewRef }) => {
       toast.loading("Generating PDF and sending email...", { id: "email-send" });
 
       // Generate PDF from resume preview (compressed)
-      const pdfBlob = await generatePDFBlob(resumePreviewRef.current, { quality: 0.8, scale: 1.6 });
+      const pdfBlob = createPdfBlob
+        ? await createPdfBlob()
+        : await generatePDFBlob(resumePreviewRef.current, { quality: 0.8, scale: 1.6 });
 
       // Check size before uploading (keep headroom under 20MB)
       const sizeMB = (pdfBlob.size / (1024 * 1024)).toFixed(2);
@@ -58,7 +60,8 @@ const EmailPopup = ({ isOpen, onClose, resumeTitle, resumePreviewRef }) => {
       formData.append('recipientEmail', recipientEmail);
       formData.append('subject', emailData.subject);
       formData.append('message', emailData.message.replace(/\n/g, '<br>'));
-      formData.append('pdfFile', pdfBlob, `${resumeTitle || 'resume'}.pdf`);
+      const safeTitle = (resumeTitle || "resume").replace(/[<>:"/\\|?*]+/g, "-");
+      formData.append('pdfFile', pdfBlob, `${safeTitle}.pdf`);
 
       const response = await axiosInstance.post(API_PATHS.EMAIL.SEND_RESUME, formData);
 
